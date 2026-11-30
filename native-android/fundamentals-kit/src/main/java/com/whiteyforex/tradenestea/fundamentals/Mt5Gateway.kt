@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 
 data class Mt5Identity(val email: String, val mentorId: String)
 data class Mt5Session(val token: String, val login: Long, val server: String)
-data class Account(val login: Long, val server: String, val name: String?, val balance: Double?, val equity: Double?, val currency: String?, val connected: Boolean?)
+data class Account(val login: Long, val server: String, val name: String?, val balance: Double?, val equity: Double?, val currency: String?, val connected: Boolean?, val trade_mode: Int?)
 data class Quote(val symbol: String, val bid: Double, val ask: Double, val digits: Int, val time: String?)
 data class TickHistory(val symbol: String, val last_msc: Long, val ticks: List<List<Double>>?)
 data class Position(val ticket: Long, val symbol: String, val type: Int?, val profit: Double?, val comment: String?)
@@ -23,7 +23,7 @@ class GatewayFailure(val status: Int, message: String): IOException(message)
 class AmbiguousOrder: IOException("Order outcome is unknown. Scanner stopped; check positions before restarting. No retry was sent.")
 
 /** No admin key, passwords in URLs, logging interceptor, provider fallback, redirect or mutation retry. */
-class Mt5Gateway {
+class Mt5Gateway(private val executionMode: BrokerExecutionMode = BrokerExecutionMode.LOCKED) {
     companion object { const val BASE = "https://tradenestea.com/admin/api/mt5_gateways.php" }
     private val gson = Gson()
     private fun client(seconds: Long) = OkHttpClient.Builder()
@@ -77,7 +77,7 @@ class Mt5Gateway {
             ?: throw IOException("Gateway did not return a personal token")
         val session = Mt5Session(token, login, server)
         verify(session)
-        return session // Persist only AFTER verification, in existing Android Keystore-backed session storage.
+        return session // Store in process memory only AFTER verification; never persist the password.
     }
     suspend fun account(session: Mt5Session): Account = gson.fromJson(request("proxy", "account", session.token), Account::class.java)
     suspend fun verify(session: Mt5Session): Account {
@@ -98,13 +98,22 @@ class Mt5Gateway {
         return array.map { gson.fromJson(it, Position::class.java) }
     }
     suspend fun history(session: Mt5Session): JsonElement = request("proxy", "history", session.token)
+    private suspend fun requireExecution(session: Mt5Session) {
+        val tradeMode = if (executionMode == BrokerExecutionMode.DEMO_VERIFICATION) verify(session).trade_mode else null
+        BrokerExecutionSafety.requireExecution(executionMode, tradeMode)
+    }
     suspend fun order(session: Mt5Session, signal: LocalSignal, volume: Double, botName: String): OrderResult {
+        requireExecution(session)
         require(signal.side in setOf("buy", "sell") && volume.isFinite() && volume > 0)
         listOf(signal.sl, signal.tp).forEach { require(it == null || it.isFinite() && it > 0) { "Invalid stop; no order sent" } }
         return gson.fromJson(request("proxy", "order", session.token, "POST", mapOf("symbol" to signal.symbol, "side" to signal.side, "volume" to volume, "sl" to signal.sl, "tp" to signal.tp, "comment" to "$botName-auto", "deviation" to 20)), OrderResult::class.java)
     }
-    suspend fun close(session: Mt5Session, ticket: Long): OrderResult = gson.fromJson(request("proxy", "close", session.token, "POST", mapOf("ticket" to ticket)), OrderResult::class.java)
+    suspend fun close(session: Mt5Session, ticket: Long): OrderResult {
+        requireExecution(session)
+        return gson.fromJson(request("proxy", "close", session.token, "POST", mapOf("ticket" to ticket)), OrderResult::class.java)
+    }
     suspend fun modify(session: Mt5Session, ticket: Long, sl: Double?, tp: Double?): JsonElement {
+        requireExecution(session)
         listOf(sl, tp).forEach { require(it == null || it.isFinite() && it > 0) }
         return request("proxy", "modify", session.token, "POST", mapOf("ticket" to ticket, "sl" to sl, "tp" to tp))
     }

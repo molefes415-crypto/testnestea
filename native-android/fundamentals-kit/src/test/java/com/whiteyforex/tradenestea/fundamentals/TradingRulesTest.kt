@@ -3,6 +3,7 @@ package com.whiteyforex.tradenestea.fundamentals
 import org.junit.Test
 import org.junit.Assert.*
 import java.time.Instant
+import kotlinx.coroutines.runBlocking
 
 class TradingRulesTest {
     @Test fun linkingAllowsTwoHundredSeconds() { assertEquals(200L, RequestTimeouts.LINK_SECONDS) }
@@ -60,5 +61,45 @@ class TradingRulesTest {
     @Test fun newsLeadCannotExceedFifteenMinutes() {
         val event = Instant.parse("2026-11-20T12:00:00Z")
         assertThrows(IllegalArgumentException::class.java) { validateNewsAutomation(NewsAutomationInput("event",listOf("XAUUSD.m"),0.01,1,901),setOf("XAUUSD.m"),event,event.minusSeconds(1000)) }
+    }
+    @Test fun orderExecutionFailsBeforeAnyGatewayRequest() {
+        val signal = LocalSignal("XAUUSD.m", "buy", 2900.0, 2890.0, 2910.0, "test-signal")
+        assertThrows(BrokerExecutionDisabled::class.java) {
+            runBlocking { Mt5Gateway().order(Mt5Session("not-sent", 1, "Demo"), signal, 0.01, "mobi ea") }
+        }
+    }
+    @Test fun closeExecutionFailsBeforeAnyGatewayRequest() {
+        assertThrows(BrokerExecutionDisabled::class.java) {
+            runBlocking { Mt5Gateway().close(Mt5Session("not-sent", 1, "Demo"), 123) }
+        }
+    }
+    @Test fun modifyExecutionFailsBeforeAnyGatewayRequest() {
+        assertThrows(BrokerExecutionDisabled::class.java) {
+            runBlocking { Mt5Gateway().modify(Mt5Session("not-sent", 1, "Demo"), 123, 2890.0, 2910.0) }
+        }
+    }
+    @Test fun liveTradingAndUnverifiedContractRemainDisabled() {
+        assertFalse(BrokerExecutionSafety.GATEWAY_CONTRACT_VERIFIED)
+        assertFalse(BrokerExecutionSafety.LIVE_TRADING_ENABLED)
+        assertThrows(LiveTradingDisabled::class.java) {
+            BrokerExecutionSafety.requireExecution(BrokerExecutionMode.DEMO_VERIFICATION, 2)
+        }
+    }
+    @Test fun demoVerificationUnlockRejectsMissingOrContestAccountTypes() {
+        assertThrows(LiveTradingDisabled::class.java) {
+            BrokerExecutionSafety.requireExecution(BrokerExecutionMode.DEMO_VERIFICATION, null)
+        }
+        assertThrows(LiveTradingDisabled::class.java) {
+            BrokerExecutionSafety.requireExecution(BrokerExecutionMode.DEMO_VERIFICATION, 1)
+        }
+    }
+    @Test fun demoVerificationUnlockAcceptsOnlyGatewayConfirmedDemoMode() {
+        BrokerExecutionSafety.requireExecution(BrokerExecutionMode.DEMO_VERIFICATION, 0)
+    }
+    @Test fun restartingTheSessionStoreRequiresLinkingAgain() {
+        val firstProcess = InMemoryMt5SessionStore()
+        firstProcess.replaceAfterVerification(Mt5Session("memory-only", 123, "Demo"))
+        assertNotNull(firstProcess.get())
+        assertNull(InMemoryMt5SessionStore().get())
     }
 }

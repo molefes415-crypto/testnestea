@@ -1,5 +1,8 @@
 # MT5 gateway connection
 
+- [x] Add fail-closed Android MT5 execution with an explicit demo-only verification unlock, live-account blocking and process-memory sessions; core Kotlin compiles and 22 regression tests pass. No broker order was sent.
+- [ ] Verify actual positions/order/close response formats in demo-verification mode — requires the complete Android project, a personal demo MT5 session and credential-free response captures; production and live-account execution remain disabled.
+
 - [x] Correct Android subscription pop-up, full page and payment helper creation/status/access addresses to the existing portal PHP APIs; retain trusted Cloud checkout launch and optional cancellation. Deliver updated pop-up; installed-device checkout still requires Android project and a payment.
 
 - [x] Deliver standalone Android Kotlin News-only Fundamentals kit with tappable event automation panel, flags, SAST calendar, personal-token PHP gateway, 200-second linking timeout and local scanner; core Kotlin compiles, 15 Kotlin and 10 server regression tests pass. Clean source ZIP prepared. Compose compilation/device rendering and live trading remain unverified without the complete Android project/demo session; publish the new automation adapter before using it from Android.

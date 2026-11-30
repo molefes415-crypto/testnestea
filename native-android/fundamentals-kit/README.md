@@ -44,7 +44,15 @@ FundamentalsScreen(
 )
 ```
 
-Call `gateway.link(login, tradingPassword, exactServer, Mt5Identity(existingEmail, existingMentorId))` in an existing screen coroutine, then save the returned **verified** session using Android Keystore-backed encrypted storage. Clear the password field immediately after the attempt. Do not log requests, tokens or passwords. Linking is independent of subscription status. Do not mark a restored token connected until `gateway.verify(session)` succeeds. Keep the token on temporary outages, but require login on 401/403 or account mismatch. A timeout can occur after the server has acted: never automatically repeat a link/order/close.
+Call `gateway.link(login, tradingPassword, exactServer, Mt5Identity(existingEmail, existingMentorId))` in an existing screen coroutine, then pass the returned **verified** session to `InMemoryMt5SessionStore.replaceAfterVerification(...)`. Clear the password field immediately after the attempt. Do not log requests, tokens or passwords. Linking is independent of subscription status. The session is process-memory only: Android process death or restart clears it, so the demo account must be linked and verified again. Keep the in-memory token on temporary outages, but require login on 401/403 or account mismatch. A timeout can occur after the server has acted: never automatically repeat a link/order/close.
+
+## Execution safety lock
+
+Broker order execution is disabled by default until the gateway's positions and order/close response formats are verified against real, credential-free demo captures and strict response tests. `Mt5Gateway()` locks `order`, `close` and `modify` before any network request. Quote, account, position and history reads remain available.
+
+For deliberate testing only, construct `Mt5Gateway(BrokerExecutionMode.DEMO_VERIFICATION)`. Every mutation then verifies the same session again and proceeds only when the gateway account response contains MT5 `trade_mode: 0` (demo). Missing, contest (`1`) and real (`2`) modes are rejected; live trading remains disabled in every mode. Do not infer demo status from a server name or let the user supply `trade_mode`. The unlock is for capturing and validating demo responses, not production enablement.
+
+`npm.cmd start` applies only to a separate Windows Node server, not this Android kit; restarting either process clears its in-memory MT5 session, requiring the demo account to be linked again.
 
 ## Correct APIs
 
@@ -84,7 +92,7 @@ Connect 20s, account linking total/read 200s, regular reads total/read 30s, orde
 
 ## Auto scanner behavior
 
-Explicit Auto Scanner enabled AND bot running AND Start are required. Runs only while this screen/app remains foreground; leaving it or backgrounding stops it. Sequential broker quote polling and local EMA9/26 + RSI14 breakout analysis run every five seconds **after reads finish**, not a true price stream. Warm-up needs 40 real samples spanning three minutes; ten-minute broker ticks can seed it. An unchanging broker timestamp for 30 seconds blocks trading. Broker timestamps are not assumed UTC because the worker returns unzoned broker time.
+Explicit Auto Scanner enabled AND bot running AND Start are required. It is currently read-only: all order, close and modify calls are blocked by the execution safety lock. Runs only while this screen/app remains foreground; leaving it or backgrounding stops it. Sequential broker quote polling and local EMA9/26 + RSI14 breakout analysis run every five seconds **after reads finish**, not a true price stream. Warm-up needs 40 real samples spanning three minutes; ten-minute broker ticks can seed it. An unchanging broker timestamp for 30 seconds blocks trading. Broker timestamps are not assumed UTC because the worker returns unzoned broker time.
 
 Two consecutive entry confirmations, exact symbols only, any existing symbol position blocks entry, configured trade count 1–50 without silent clamping, no financial-value interpolation, broker-confirmed Execute state. Original stops are preserved through submission. Day/scalp compute local levels; swing explicitly has no SL/TP. Swing reversal requires three confirmations, five minutes held since first observation, bot-owned positions, known nonpositive profit; it never closes a profitable position or opens reverse in the same cycle. Per-signal attempts are retained across Start/Stop in this scanner instance; process restarts clear the in-memory set, so inspect positions after any uncertain outcome. No durable order idempotency is provided by the gateway.
 
