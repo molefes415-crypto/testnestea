@@ -1,15 +1,9 @@
 # TradeNest EA second Android app
 
-- [x] Add a visible persisted Auto Scanner switch and reference-style chart diagnostics, welcome, dark-glass login and inactive-email subscription popup in /android; existing access/payment/trading handlers retained. Phone entry/popup/toggle flow and 360px/desktop Analyze Market output pass with controlled responses; 19 regression tests pass. Live payments and trading not tested.
-
-- [x] Redesign the Android sidebar as a right-side neon workspace with angular branding, numbered navigation and compact action tiles; 360px, 390px and desktop alignment, Settings/Home/Add New EA and Escape/focus checks pass. Trading unchanged; live scanner not tested.
-
-- [x] Replace the Android Home pill with an accessible sidebar; remove the marked interface shortcuts, Quotes heading and scanner extras while leaving MetaTrader and trading handlers unchanged. Phone navigation, Escape/focus, scanner upload and three page tests passed; no live trading tested.
 - [x] Use the uploaded TRADENEST_EA_pasted.html as the functional base for a separate Android-phone-only app; it is served on the existing tradenestea.app domain at https://tradnestea.app/android (no separate host, no DNS work).
 - [x] Serve the Android app page at the clean /android address with its own document, scripts and styles; the main app at / is unchanged.
-- [x] Apply the supplied Settings, Neural Scanner, four card interfaces and circular Interface 4 layouts in /android only; phone-size presentation, interface/theme selection, background upload, Quotes navigation and chart upload checks pass. Exact pixel identity and signed-in live trading were not verified.
-- [x] Leave MetaTrader unchanged, as confirmed by the user.
-- [ ] Build and verify the Android WebView shell, external PayFast return handling, back navigation and offline/error states in a separate packaging task; this request changes the web screens only.
+- [ ] Wait for the user's screenshots before implementing the new interfaces, layouts, colors and styles.
+- [ ] Build and verify the Android WebView shell, external PayFast return handling, uploads, back navigation and offline/error states after the visual reference arrives.
 
 # MT5 gateway connection
 

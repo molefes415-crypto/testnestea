@@ -4,27 +4,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Standalone Android document: shared semantic reference palette. */
-.android-reference-tokens {
-  --android-background: oklch(0 0 0);
-  --android-foreground: oklch(1 0 0);
-  --android-surface: oklch(0.178 0 0);
-  --android-control: oklch(0.21 0 0);
-  --android-border: oklch(0.26 0 0);
-  --android-muted: oklch(0.7 0.026 270);
-  --android-subtle: oklch(0.53 0 0);
-  --android-default-accent: oklch(0.628 0.258 29.23);
-  --android-success: oklch(0.79 0.26 143);
-  --android-bearish: oklch(0.64 0.22 25);
-  --android-entry-background: oklch(0.13 0.035 20);
-  --android-glass: color-mix(in srgb, var(--android-surface) 65%, transparent);
-  --android-overlay: color-mix(in srgb, var(--android-foreground) 35%, var(--android-background));
-  --android-diagnostic-glow: 0 0 22px color-mix(in srgb, var(--android-foreground) 18%, transparent);
-  --android-entry-shadow: 0 16px 44px color-mix(in srgb, var(--android-background) 65%, transparent);
-  --android-glow: 0 0 22px color-mix(in srgb, var(--android-accent) 35%, transparent);
-  --android-text-glow: 0 0 16px color-mix(in srgb, var(--android-accent) 65%, transparent);
-}
-
 /*
  * Design system definition.
  *
