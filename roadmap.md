@@ -1,5 +1,7 @@
 # TradeNest EA second Android app
 
+- [x] Add a visible persisted Auto Scanner switch and reference-style chart diagnostics, welcome, dark-glass login and inactive-email subscription popup in /android; existing access/payment/trading handlers retained. Phone entry/popup/toggle flow and 360px/desktop Analyze Market output pass with controlled responses; 19 regression tests pass. Live payments and trading not tested.
+
 - [x] Redesign the Android sidebar as a right-side neon workspace with angular branding, numbered navigation and compact action tiles; 360px, 390px and desktop alignment, Settings/Home/Add New EA and Escape/focus checks pass. Trading unchanged; live scanner not tested.
 
 - [x] Replace the Android Home pill with an accessible sidebar; remove the marked interface shortcuts, Quotes heading and scanner extras while leaving MetaTrader and trading handlers unchanged. Phone navigation, Escape/focus, scanner upload and three page tests passed; no live trading tested.
