@@ -38,8 +38,9 @@ html.android-reference-tokens [data-tn-scanner="1"] { padding-top:56px; }
 .ar-engine { width:calc(100% - 48px);margin:0 24px;height:62px;gap:15px;background:var(--android-accent);color:var(--android-background);border:2px solid color-mix(in srgb,var(--android-accent) 70%,var(--android-foreground));border-radius:999px;font-size:14px;font-weight:800;box-shadow:var(--android-glow); }
 .ar-home-still_pane .ar-brand { margin-top:32px; }
 .ar-portrait-frame { height:calc(100dvh - 220px);min-height:470px;border:1px solid var(--android-accent);border-radius:36px;overflow:hidden;box-shadow:var(--android-glow);position:relative; }
-.ar-portrait-frame .ar-logo { height:85%;width:100%; }
-.ar-portrait-frame h1 { position:absolute;bottom:12%;width:100%;padding:0 14px;font-size:36px; }
+.ar-portrait-frame .ar-logo { height:72%;width:100%; }
+.ar-portrait-frame .ar-logo img,.ar-divided-frame>.ar-logo img { object-fit:cover; }
+.ar-portrait-frame h1 { position:absolute;bottom:6%;width:100%;padding:0 14px;font-size:36px; }
 .ar-actions { display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center; }
 .ar-actions small { font-size:9px;font-weight:700;margin-top:12px; }
 .ar-actions .ar-button { flex-direction:column; }
@@ -50,9 +51,9 @@ html.android-reference-tokens [data-tn-scanner="1"] { padding-top:56px; }
 .ar-actions-separate { margin-top:22px;height:116px;border:1px solid var(--android-accent);border-radius:32px;box-shadow:var(--android-glow);background:color-mix(in srgb,var(--android-accent) 6%,var(--android-background)); }
 .ar-home-specter_x>.ar-brand { margin:26px 0 0; }
 .ar-unified-frame,.ar-divided-frame { border:1px solid var(--android-accent);border-radius:30px;box-shadow:var(--android-glow);overflow:hidden;height:calc(100dvh - 32px);min-height:600px;position:relative;background:color-mix(in srgb,var(--android-accent) 5%,var(--android-background)); }
-.ar-unified-frame>.ar-logo { height:82%;background:transparent; }
+.ar-unified-frame>.ar-logo { height:66%;background:transparent; }
 .ar-unified-frame>.ar-logo img { object-fit:cover; }
-.ar-unified-frame h1 { position:absolute;top:77%;width:100%;font-size:30px;padding:0 12px; }
+.ar-unified-frame h1 { position:absolute;top:68%;width:100%;font-size:30px;padding:0 12px; }
 .ar-actions-integrated { position:absolute;bottom:8%;width:100%; }
 .ar-actions-integrated .ar-trade-action .ar-action-icon { width:80px;height:80px;box-shadow:var(--android-glow);color:var(--android-accent);background:var(--android-background); }
 .ar-unified-frame>.ar-brand { position:absolute;bottom:3%;width:100%; }

@@ -3,6 +3,7 @@
 // so it is returned as raw HTML instead of being rendered through React.
 // The HTML is loaded lazily so the 434 KB document never enters the client
 // bundle of the main app.
+import { withLegacyColorFallbacks } from "./android-legacy-css";
 import referenceLogo from "@/android-app/assets/tradenest-android-logo.png.asset.json";
 
 export async function androidAppResponse(): Promise<Response> {
@@ -23,7 +24,7 @@ export async function androidAppResponse(): Promise<Response> {
               <AndroidButton className="ar-upload-bottom" onClick={()=>galleryRef.current?.click()}>↥ &nbsp; UPLOAD CHART SCREENSHOT</AndroidButton>`;
   const html = source
     .replace('<html lang="en">', '<html lang="en" class="android-reference-tokens">')
-    .replace('</head>', `<meta name="description" content="TradeNest EA Android workspace with neon robot interfaces, Neural Scanner and account management."><meta property="og:title" content="TradeNest EA Android"><meta property="og:description" content="TradeNest EA Android workspace with neon robot interfaces, Neural Scanner and account management."><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><style>${tokens}\n${css}</style></head>`)
+    .replace('</head>', `<meta name="description" content="TradeNest EA Android workspace with neon robot interfaces, Neural Scanner and account management."><meta property="og:title" content="TradeNest EA Android"><meta property="og:description" content="TradeNest EA Android workspace with neon robot interfaces, Neural Scanner and account management."><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><style>${withLegacyColorFallbacks(tokens, css)}</style></head>`)
     .replace('    const App = ', `${uploadRecovery}\n${presentation.replaceAll("'/tradenest-logo.png'", JSON.stringify(referenceLogo.url))}\n    const App = `)
     .replace("case 'home':", home)
     .replace("case 'settings': return <SettingsView", "case 'settings': return <AndroidReferenceSettings")
