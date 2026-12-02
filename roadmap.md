@@ -1,9 +1,13 @@
-# Eaower12 standalone Android app
+# TradeNest EA second Android app
 
-- [x] Create a complete, separate native Android Studio project named Eaower12 with its own crimson/gold interface and package; leave TradeNest unchanged.
-- [x] Include Home, local Auto Scanner, News, MT5 and Settings screens with verified personal-token account linking and no password persistence.
-- [x] Keep order execution locked by default, with an explicit in-memory verified-demo test mode only; never enable real-account orders.
-- [ ] Compile and test the standalone project where tooling permits, then package clean source without dependencies or build output.
+- [x] Redesign the Android sidebar as a right-side neon workspace with angular branding, numbered navigation and compact action tiles; 360px, 390px and desktop alignment, Settings/Home/Add New EA and Escape/focus checks pass. Trading unchanged; live scanner not tested.
+
+- [x] Replace the Android Home pill with an accessible sidebar; remove the marked interface shortcuts, Quotes heading and scanner extras while leaving MetaTrader and trading handlers unchanged. Phone navigation, Escape/focus, scanner upload and three page tests passed; no live trading tested.
+- [x] Use the uploaded TRADENEST_EA_pasted.html as the functional base for a separate Android-phone-only app; it is served on the existing tradenestea.app domain at https://tradnestea.app/android (no separate host, no DNS work).
+- [x] Serve the Android app page at the clean /android address with its own document, scripts and styles; the main app at / is unchanged.
+- [x] Apply the supplied Settings, Neural Scanner, four card interfaces and circular Interface 4 layouts in /android only; phone-size presentation, interface/theme selection, background upload, Quotes navigation and chart upload checks pass. Exact pixel identity and signed-in live trading were not verified.
+- [x] Leave MetaTrader unchanged, as confirmed by the user.
+- [ ] Build and verify the Android WebView shell, external PayFast return handling, back navigation and offline/error states in a separate packaging task; this request changes the web screens only.
 
 # MT5 gateway connection
 
