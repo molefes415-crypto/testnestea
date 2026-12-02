@@ -1,9 +1,9 @@
-# Eaower12 standalone Android app
+# TradeNest EA second Android app
 
-- [x] Create a complete, separate native Android Studio project named Eaower12 with its own crimson/gold interface and package; leave TradeNest unchanged.
-- [x] Include Home, local Auto Scanner, News, MT5 and Settings screens with verified personal-token account linking and no password persistence.
-- [x] Keep order execution locked by default, with an explicit in-memory verified-demo test mode only; never enable real-account orders.
-- [ ] Compile and test the standalone project where tooling permits, then package clean source without dependencies or build output.
+- [ ] Use the uploaded TRADENEST_EA_pasted.html as the functional base for a separate Android-phone-only WebView app; preserve verified MT5/payment flows.
+- [ ] Prepare the second app at android.tradenestea.app pending the user's address confirmation; do not change DNS without confirmation.
+- [ ] Wait for the user's screenshots before implementing the new interfaces, layouts, colors and styles.
+- [ ] Build and verify the Android WebView shell, external PayFast return handling, uploads, back navigation and offline/error states after the visual reference arrives.
 
 # MT5 gateway connection
 
