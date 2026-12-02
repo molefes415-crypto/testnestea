@@ -1,0 +1,3 @@
+-keepattributes Signature,InnerClasses,EnclosingMethod
+-keepclassmembers class com.eaower12.app.data.** { <fields>; }
+-dontwarn org.slf4j.**

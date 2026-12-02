@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AndroidRouteImport } from './routes/android'
 import { Route as FundamentalsRouteImport } from './routes/fundamentals'
 import { Route as Mt5RouteImport } from './routes/mt5'
 import { Route as PerformanceRouteImport } from './routes/performance'
@@ -30,11 +29,6 @@ import { Route as ApiPublicRobotRouteImport } from './routes/api/public/robot'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AndroidRoute = AndroidRouteImport.update({
-  id: '/android',
-  path: '/android',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FundamentalsRoute = FundamentalsRouteImport.update({
@@ -116,7 +110,6 @@ const ApiPublicRobotRoute = ApiPublicRobotRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/android': typeof AndroidRoute
   '/fundamentals': typeof FundamentalsRoute
   '/mt5': typeof Mt5Route
   '/performance': typeof PerformanceRoute
@@ -135,7 +128,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/android': typeof AndroidRoute
   '/fundamentals': typeof FundamentalsRoute
   '/mt5': typeof Mt5Route
   '/performance': typeof PerformanceRoute
@@ -155,7 +147,6 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/android': typeof AndroidRoute
   '/fundamentals': typeof FundamentalsRoute
   '/mt5': typeof Mt5Route
   '/performance': typeof PerformanceRoute
@@ -176,7 +167,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/android'
     | '/fundamentals'
     | '/mt5'
     | '/performance'
@@ -195,7 +185,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/android'
     | '/fundamentals'
     | '/mt5'
     | '/performance'
@@ -214,7 +203,6 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/android'
     | '/fundamentals'
     | '/mt5'
     | '/performance'
@@ -234,7 +222,6 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AndroidRoute: typeof AndroidRoute
   FundamentalsRoute: typeof FundamentalsRoute
   Mt5Route: typeof Mt5Route
   PerformanceRoute: typeof PerformanceRoute
@@ -259,13 +246,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/android': {
-      id: '/android'
-      path: '/android'
-      fullPath: '/android'
-      preLoaderRoute: typeof AndroidRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/fundamentals': {
@@ -378,7 +358,6 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AndroidRoute: AndroidRoute,
   FundamentalsRoute: FundamentalsRoute,
   Mt5Route: Mt5Route,
   PerformanceRoute: PerformanceRoute,
