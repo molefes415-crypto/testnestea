@@ -1,3 +1,10 @@
+# Eaower12 standalone Android app
+
+- [x] Create a complete, separate native Android Studio project named Eaower12 with its own crimson/gold interface and package; leave TradeNest unchanged.
+- [x] Include Home, local Auto Scanner, News, MT5 and Settings screens with verified personal-token account linking and no password persistence.
+- [x] Keep order execution locked by default, with an explicit in-memory verified-demo test mode only; never enable real-account orders.
+- [ ] Compile and test the standalone project where tooling permits, then package clean source without dependencies or build output.
+
 # MT5 gateway connection
 
 - [x] Correct Android subscription pop-up, full page and payment helper creation/status/access addresses to the existing portal PHP APIs; retain trusted Cloud checkout launch and optional cancellation. Deliver updated pop-up; installed-device checkout still requires Android project and a payment.

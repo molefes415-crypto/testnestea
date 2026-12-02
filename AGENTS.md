@@ -35,3 +35,4 @@
 - The native subscription replacement uses a named Compose palette and external PayFast checkout; persist checkout identity before leaving and verify exact payment plus mentor access before the existing navigation callback, never browser success alone.
 - The Android subscription pop-up calls portal PHP create/status/access endpoints; retain the returned trusted Cloud launch URL because PHP relays checkout creation.
 - Keep the Android Fundamentals handoff isolated from legacy MTAPI files; use ta4j for local indicators and a thin personal-token REST adapter to the existing verified news scheduler, so native clients share scheduling safeguards without embedding secrets.
+- Eaower12 Android is standalone under eaower12-android; never merge it into TradeNest.
