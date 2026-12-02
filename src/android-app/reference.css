@@ -173,3 +173,37 @@ html.android-reference-tokens .scanner-analyze { order:10;background:var(--andro
 @keyframes ar-welcome-sweep { from { background-position:190% 0; } to { background-position:-70% 0; } }
 @keyframes ar-welcome-pulse { 0%,100% { opacity:0.55; } 50% { opacity:1; } }
 @media(prefers-reduced-motion:reduce) { .ar-welcome-frame::before,.ar-welcome-frame::after { animation:none; } .ar-welcome-frame::after { background-position:60% 0; } .ar-welcome-cta { transition:none; } }
+
+/* ===== Android login: TradeNest red neon glass ===== */
+.ar-login { background: radial-gradient(ellipse 120% 80% at 50% 8%, #2a0505 0%, #120202 38%, #060000 72%, #000 100%)!important; }
+.ar-login::before { content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 60% 34% at 50% 22%, rgba(255,32,32,0.20), transparent 70%), repeating-linear-gradient(180deg, rgba(255,255,255,0.022) 0 1px, transparent 1px 4px); }
+.ar-login::after { content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%, transparent 52%, rgba(0,0,0,0.82) 100%); }
+.ar-login > * { position:relative;z-index:1; }
+.ar-login-back { align-self:flex-start;background:transparent;border:none;color:rgba(255,150,150,0.6);font-size:12px;letter-spacing:1.5px;font-weight:700;cursor:pointer;padding:6px 0;text-shadow:0 0 12px rgba(255,0,0,0.4);transition:color .2s ease, text-shadow .2s ease; }
+.ar-login-back:hover { color:#ff6a6a;text-shadow:0 0 18px rgba(255,0,0,0.75); }
+.ar-login-badge { position:relative;width:82px;height:82px;border-radius:22px;padding:4px;background:conic-gradient(from 215deg, #3a0000, #ff4646 10%, #7d0000 24%, #ff8080 38%, #4a0000 52%, #ff2626 68%, #2e0000 82%, #3a0000);box-shadow:0 0 34px rgba(255,26,26,0.45), 0 0 84px rgba(255,0,0,0.20), 0 16px 32px rgba(0,0,0,0.78), inset 0 1px 0 rgba(255,190,190,0.55), inset 0 -1px 0 rgba(0,0,0,0.7); }
+.ar-login-badge::before { content:'';position:absolute;inset:-20px;border-radius:50%;background:radial-gradient(circle, rgba(255,40,40,0.30) 0%, rgba(255,0,0,0.11) 42%, transparent 68%);filter:blur(6px);animation:ar-welcome-pulse 4.2s ease-in-out infinite; }
+.ar-login-badge::after { content:'';position:absolute;inset:0;border-radius:22px;background:linear-gradient(115deg, transparent 32%, rgba(255,225,225,0.55) 47%, transparent 62%);background-size:250% 100%;animation:ar-welcome-sweep 5.6s linear infinite;mix-blend-mode:screen;pointer-events:none; }
+.ar-login-well { width:100%;height:100%;border-radius:18px;background:linear-gradient(180deg,#0b0000,#030000);padding:8px;box-sizing:border-box;box-shadow:inset 0 0 0 1px rgba(255,70,70,0.30), inset 0 5px 14px rgba(0,0,0,0.9), inset 0 -2px 7px rgba(255,0,0,0.12);overflow:hidden; }
+.ar-login-well img { width:100%;height:100%;object-fit:cover;border-radius:12px;box-shadow:0 0 18px rgba(255,0,0,0.32); }
+.ar-login-title { font-family:Georgia,"Times New Roman",serif;font-size:25px;letter-spacing:4px;font-weight:700;margin-top:26px;margin-bottom:8px;text-align:center;background:linear-gradient(180deg,#fff2f2 0%, #ff6a6a 38%, #9c0000 66%, #ff8a8a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px rgba(255,32,32,0.55)) drop-shadow(0 2px 2px rgba(0,0,0,0.9)); }
+.ar-login-kicker { font-family:Inter, system-ui, sans-serif;color:rgba(255,150,150,0.8);font-size:10px;letter-spacing:3.2px;font-weight:600;margin-bottom:14px;text-align:center;text-shadow:0 0 14px rgba(255,0,0,0.45); }
+.ar-login-rule { width:58px;height:1px;margin-bottom:26px;background:linear-gradient(90deg, transparent, rgba(255,90,90,0.9), transparent);box-shadow:0 0 12px rgba(255,0,0,0.6); }
+.ar-login-card { position:relative;width:100%;padding:26px 24px 26px;border-radius:20px;background:linear-gradient(180deg, rgba(58,8,8,0.62) 0%, rgba(20,2,2,0.72) 100%);border:1px solid rgba(255,80,80,0.26);box-shadow:0 0 34px rgba(255,26,26,0.20), 0 22px 52px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,180,180,0.16), inset 0 -1px 0 rgba(0,0,0,0.6);box-sizing:border-box;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:hidden; }
+.ar-login-card::before { content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg, transparent, rgba(255,110,110,0.75), transparent); }
+.ar-login-card::after { content:'';position:absolute;inset:0;border-radius:20px;background:radial-gradient(ellipse 90% 40% at 50% 0%, rgba(255,40,40,0.14), transparent 70%);pointer-events:none; }
+.ar-login-card > * { position:relative;z-index:1; }
+.ar-login-card-title { font-family:Georgia,"Times New Roman",serif;color:#fff2f2;font-size:19px;font-weight:700;letter-spacing:1.2px;margin-bottom:20px;text-shadow:0 0 18px rgba(255,32,32,0.45), 0 2px 3px rgba(0,0,0,0.9); }
+.ar-login-label { font-size:10px;color:rgba(255,160,160,0.72);letter-spacing:2.2px;font-weight:700;margin-bottom:8px;display:block;text-shadow:0 0 10px rgba(255,0,0,0.35); }
+.ar-login-input { width:100%;padding:14px 16px;border-radius:12px;background:linear-gradient(180deg, rgba(0,0,0,0.62), rgba(24,2,2,0.62));border:1px solid rgba(255,80,80,0.22);color:#ffeaea;font-size:14px;outline:none;box-sizing:border-box;box-shadow:inset 0 2px 8px rgba(0,0,0,0.75), inset 0 0 0 1px rgba(255,255,255,0.02);transition:border-color .2s ease, box-shadow .2s ease, background .2s ease; }
+.ar-login-input::placeholder { color:rgba(255,170,170,0.32); }
+.ar-login-input:focus { border-color:rgba(255,90,90,0.72);background:linear-gradient(180deg, rgba(0,0,0,0.7), rgba(34,2,2,0.7));box-shadow:0 0 20px rgba(255,26,26,0.32), inset 0 2px 8px rgba(0,0,0,0.8); }
+.ar-login-error { color:#ff7a7a;font-size:11px;letter-spacing:0.4px;margin-bottom:6px;text-shadow:0 0 12px rgba(255,0,0,0.5); }
+.ar-login-submit { width:100%;padding:15px;border-radius:999px;font-family:Inter, system-ui, sans-serif;font-size:13px;letter-spacing:2.6px;font-weight:800;cursor:pointer;color:#fff;border:1px solid rgba(255,90,90,0.6);background:linear-gradient(180deg,#e01010 0%, #8c0000 52%, #4a0000 100%);box-shadow:0 0 26px rgba(255,26,26,0.45), 0 12px 30px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,215,215,0.5), inset 0 -6px 14px rgba(0,0,0,0.45);transition:box-shadow .22s ease, transform .18s ease, filter .22s ease, opacity .2s ease; }
+.ar-login-submit:hover:not(:disabled) { filter:brightness(1.12);box-shadow:0 0 40px rgba(255,40,40,0.62), 0 14px 34px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,225,225,0.6), inset 0 -6px 14px rgba(0,0,0,0.45); }
+.ar-login-submit:active:not(:disabled) { transform:translateY(1px) scale(0.995); }
+.ar-login-submit:disabled { opacity:0.62;cursor:wait; }
+.ar-login-foot { color:rgba(255,214,214,0.6);font-size:12px;margin-top:22px;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,0.9); }
+.ar-login-link { background:none;border:none;padding:0;color:#ff5a5a;font-weight:700;text-decoration:underline;cursor:pointer;font-size:12px;text-shadow:0 0 14px rgba(255,0,0,0.55); }
+.ar-login-link:hover { color:#ff8080;text-shadow:0 0 20px rgba(255,0,0,0.8); }
+@media(prefers-reduced-motion:reduce) { .ar-login-badge::before,.ar-login-badge::after { animation:none; } .ar-login-badge::after { background-position:60% 0; } .ar-login-submit,.ar-login-input,.ar-login-back { transition:none; } }

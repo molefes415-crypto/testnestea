@@ -4535,24 +4535,25 @@ const HomeView = ({
       }
 
       return (
-        <div style={{position:'fixed',inset:0,zIndex:400,background:'linear-gradient(180deg,#120707 0%,#0a0505 50%,#050303 100%)',display:'flex',flexDirection:'column',padding:'28px 22px',overflow:'auto',fontFamily:'Inter, system-ui, sans-serif'}} className="animate-fade-in">
-          <button onClick={onBack} style={{alignSelf:'flex-start',background:'transparent',border:'none',color:'rgba(255,255,255,0.45)',fontSize:12,cursor:'pointer'}}>← Back</button>
+        <div className="animate-fade-in ar-login" style={{position:'fixed',inset:0,zIndex:400,display:'flex',flexDirection:'column',padding:'28px 22px',overflow:'auto',fontFamily:'Inter, system-ui, sans-serif'}}>
+          <button onClick={onBack} className="ar-login-back">← BACK</button>
           <div style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',maxWidth:360,width:'100%',margin:'0 auto'}}>
-            <div style={{width:72,height:72,borderRadius:16,background:'#fff',display:'flex',alignItems:'center',justifyContent:'center',marginBottom:18,overflow:'hidden',boxShadow:'0 8px 24px rgba(0,0,0,0.5)'}}>
-              <img src={MOBI_LOGO} alt="TradeNest EA" style={{width:'100%',height:'100%',objectFit:'cover'}}/>
+            <div className="ar-login-badge">
+              <div className="ar-login-well"><img src={MOBI_LOGO} alt="TradeNest EA"/></div>
             </div>
-            <h1 style={{color:'white',fontSize:24,fontWeight:800,marginBottom:6,letterSpacing:0.5}}>TradeNest EA</h1>
-            <p style={{color:'rgba(255,255,255,0.45)',fontSize:12,marginBottom:30,letterSpacing:0.5}}>Algorithmic Trading Platform</p>
-            <div style={{width:'100%',padding:'26px 26px 28px',borderRadius:20,background:'rgba(40,30,30,0.55)',border:'1px solid rgba(255,255,255,0.09)',boxShadow:'0 20px 50px rgba(0,0,0,0.6)',boxSizing:'border-box'}}>
-              <h2 style={{color:'white',fontSize:18,fontWeight:700,marginBottom:22}}>Welcome Back</h2>
-              <label style={{fontSize:11,color:'rgba(255,255,255,0.55)',letterSpacing:0.5,fontWeight:700,marginBottom:8,display:'block'}}>MENTOR ID</label>
-              <input value={name} onChange={e=>{setName(e.target.value);setErr('');}} placeholder="Enter your mentor ID" style={{width:'100%',padding:'14px 16px',borderRadius:12,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.08)',color:'white',fontSize:14,outline:'none',marginBottom:18,boxSizing:'border-box'}}/>
-              <label style={{fontSize:11,color:'rgba(255,255,255,0.55)',letterSpacing:0.5,fontWeight:700,marginBottom:8,display:'block'}}>EMAIL</label>
-              <input type="email" value={email} onChange={e=>{setEmail(e.target.value);setErr('');}} placeholder="Enter your email" style={{width:'100%',padding:'14px 16px',borderRadius:12,background:'rgba(255,255,255,0.06)',border:'1px solid rgba(255,255,255,0.08)',color:'white',fontSize:14,outline:'none',marginBottom:8,boxSizing:'border-box'}}/>
-              {err && <p style={{color:'#f87171',fontSize:11,marginBottom:8}}>{err}</p>}
-              <button onClick={submit} disabled={loading} style={{width:'100%',padding:'15px',borderRadius:12,background:'#dc1c1c',color:'white',border:'none',fontSize:15,fontWeight:700,cursor:loading?'wait':'pointer',opacity:loading?0.7:1,marginTop:18}}>{loading?'Checking…':'Continue'}</button>
+            <h1 className="ar-login-title">TRADENEST EA</h1>
+            <p className="ar-login-kicker">ALGORITHMIC TRADING PLATFORM</p>
+            <div className="ar-login-rule"/>
+            <div className="ar-login-card">
+              <h2 className="ar-login-card-title">Welcome Back</h2>
+              <label className="ar-login-label">MENTOR ID</label>
+              <input className="ar-login-input" style={{marginBottom:18}} value={name} onChange={e=>{setName(e.target.value);setErr('');}} placeholder="Enter your mentor ID"/>
+              <label className="ar-login-label">EMAIL</label>
+              <input className="ar-login-input" type="email" style={{marginBottom:8}} value={email} onChange={e=>{setEmail(e.target.value);setErr('');}} placeholder="Enter your email"/>
+              {err && <p className="ar-login-error">{err}</p>}
+              <button onClick={submit} disabled={loading} className="ar-login-submit" style={{marginTop:18}}>{loading?'CHECKING…':'CONTINUE'}</button>
             </div>
-            <p style={{color:'rgba(255,255,255,0.5)',fontSize:12,marginTop:22,textAlign:'center'}}>Access expired? <button onClick={submit} style={{background:'none',border:'none',padding:0,color:'#ef2b2b',fontWeight:700,textDecoration:'underline',cursor:'pointer',fontSize:12}}>Reactivate your account</button></p>
+            <p className="ar-login-foot">Access expired? <button onClick={submit} className="ar-login-link">Reactivate your account</button></p>
           </div>
         </div>
       );
