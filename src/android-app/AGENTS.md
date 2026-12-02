@@ -1,1 +1,1 @@
-- Keep Android reference presentation in separate raw JSX/CSS overlays injected into the uploaded document; this isolates visual changes from the main app and trading handlers.
+- Keep Android reference presentation in separate raw JSX/CSS overlays injected into the uploaded document; this isolates visual changes from the main app and trading handlers.- Keep plain-colour fallbacks for old WebViews; modern oklch/color-mix rules sit inside @supports (src/lib/android-legacy-css.ts).
