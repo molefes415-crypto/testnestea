@@ -1,9 +1,38 @@
 // Presentation-only replacements. All account/trade callbacks remain owned by App.
-const AndroidButton = ({className='', children, ...props}) => <button className={`ar-button ${className}`} {...props}>{children}</button>;
+const AndroidButton = ({className='', children, buttonRef, ...props}) => <button ref={buttonRef} className={`ar-button ${className}`} {...props}>{children}</button>;
 const AndroidAccentIcon = () => <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C10 7 5 10 5 15a7 7 0 0 0 14 0c0-5-5-8-7-13Zm-3 13c0 2 1 3 3 4-3 0-5-2-3-4Z"/></svg>;
 const AndroidQuotesIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 17 6-6 4 4 7-8M15 7h5v5"/></svg>;
 const AndroidTrashIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12l-1 15H7L6 6ZM4 3h6V1h4v2h6v2H4Z"/></svg>;
 const AndroidLogo = ({src, className=''}) => <div className={`ar-logo ${className}`}><img src={src || '/tradenest-logo.png'} alt="TradeNest EA robot" className={src ? '' : 'ar-default-logo'}/></div>;
+const AndroidReferenceNavigation = ({activeTab,onTabChange,tc,selectedEA,botSettings,running,onScanner,onAdd,onColorChange}) => {
+  const [open,setOpen]=useState(false);
+  const [hideImage,setHideImage]=useState(false);
+  const triggerRef=useRef(null);
+  const drawerRef=useRef(null);
+  const close=()=>{setOpen(false);triggerRef.current?.focus();};
+  useEffect(()=>{document.documentElement.classList.toggle('ar-hide-hero',hideImage);return()=>document.documentElement.classList.remove('ar-hide-hero');},[hideImage]);
+  useEffect(()=>{
+    if(!open)return;
+    const previous=document.body.style.overflow;document.body.style.overflow='hidden';
+    drawerRef.current?.querySelector('button')?.focus();
+    const key=e=>{if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){const controls=Array.from(drawerRef.current?.querySelectorAll('button,input')||[]);const first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};
+    document.addEventListener('keydown',key);return()=>{document.body.style.overflow=previous;document.removeEventListener('keydown',key);};
+  },[open]);
+  const go=tab=>{onTabChange(tab);close();};
+  const command=callback=>{callback?.();close();};
+  const items=[['home','Home',<HomeIcon/>],['metatrader','MetaTrader',<AndroidQuotesIcon/>],['fundamentals','Fundamentals',<span>▦</span>],['performance','Performance',<ChartIcon/>],['settings','Settings',<SettingsIcon/>]];
+  return <>
+    <header className="ar-app-toolbar"><AndroidButton buttonRef={triggerRef} aria-label="Open sidebar" aria-expanded={open} aria-controls="android-sidebar" onClick={()=>setOpen(true)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></AndroidButton></header>
+    {open && <><div className="ar-sidebar-backdrop" onClick={close}/><aside ref={drawerRef} id="android-sidebar" className="ar-sidebar" role="dialog" aria-modal="true" aria-label="App sidebar">
+      <div className="ar-sidebar-heading"><strong>EA MOBILE CONNECT</strong><AndroidButton aria-label="Close sidebar" onClick={close}>×</AndroidButton></div>
+      {selectedEA && <div className="ar-sidebar-robot"><AndroidLogo src={botSettings.image||selectedEA.mentorLogo}/><span><strong>{botSettings.name||selectedEA.name}</strong><small>{running?'RUNNING':'IDLE'}</small></span></div>}
+      <nav aria-label="Main navigation">{items.map(([key,label,icon])=><AndroidButton key={key} className={`ar-sidebar-nav ${activeTab===key?'selected':''}`} aria-current={activeTab===key?'page':undefined} onClick={()=>go(key)}><span>{icon}</span><strong>{label}</strong>{activeTab===key&&<i/>}</AndroidButton>)}</nav>
+      <div className="ar-sidebar-commands"><AndroidButton onClick={()=>command(onScanner)}><span><ChartIcon/></span><div><strong>Chart Scanner</strong><small>AI-POWERED TRADE ANALYSIS</small></div></AndroidButton><AndroidButton onClick={()=>command(onAdd)}><span><PlusIcon/></span><div><strong>Add New EA</strong><small>HAVE A VALID LICENSE KEY</small></div></AndroidButton></div>
+      <h2>APPEARANCE</h2><div className="ar-sidebar-appearance"><label><span>Hide Hero Image<small>Shows robot backdrop only</small></span><input type="checkbox" checked={hideImage} onChange={e=>setHideImage(e.target.checked)}/></label></div>
+      <div className="ar-sidebar-appearance"><h3><AndroidAccentIcon/> Glow Color</h3><div className="ar-sidebar-swatches">{Object.entries(colorMap).map(([name,color])=><AndroidButton key={name} aria-label={`${name} glow`} aria-pressed={tc?.accent===color.accent} style={{'--swatch':color.accent}} onClick={()=>onColorChange(color,name)}/>)}</div></div><small className="ar-sidebar-version">• v1.0</small>
+    </aside></>}
+  </>;
+};
 const AndroidActions = ({layout, running, onQuotes, onTrade, onRemove}) => <div className={`ar-actions ar-actions-${layout}`}>
   <AndroidButton className="ar-side-action" aria-label="Quotes" onClick={onQuotes}><span className="ar-action-icon"><AndroidQuotesIcon/></span><small>QUOTES</small></AndroidButton>
   <AndroidButton className="ar-trade-action" aria-label={running?'Stop robot':'Start robot'} onClick={onTrade}><span className="ar-action-icon">{running?<SquareIcon size={22} color="currentColor"/>:<PlayIcon size={22} color="currentColor"/>}</span>{layout==='separate' && <small>{running?'STOP':'TRADE'}</small>}</AndroidButton>
@@ -45,11 +74,7 @@ const AndroidReferenceHome = ({eas,selectedEA,setSelectedEA,onAddEA,onRemoveEA,o
         <div className="ar-robot-list">{eas.map(ea=><AndroidButton key={ea.id} className="ar-robot-item" onClick={()=>setSelectedEA(ea)}><AndroidLogo src={ea.mentorLogo||image}/><span><strong>{ea.name}</strong><small>{running && selectedEA?.id===ea.id ? <><i/> ONLINE</> : 'READY'}</small></span><b>›</b></AndroidButton>)}</div>
       </>}
     </> : <div className="ar-empty"><AndroidLogo/><h1>TRADENEST EA</h1><AndroidButton className="ar-engine" onClick={()=>setAddOpen(true)}><PlusIcon/> ADD ROBOT</AndroidButton></div>}
-    <div className="ar-home-secondary">
-      <AndroidButton className="ar-scanner-link" onClick={onOpenChartAnalyzer}><SparklesIcon/> CHART SCANNER <span>›</span></AndroidButton>
-      <AndroidButton className="ar-add-link" onClick={()=>setAddOpen(true)}><PlusIcon/> CONNECT NEW ROBOT</AndroidButton>
-      {mode!=='circle' && eas.length>1 && eas.map(ea=><AndroidButton key={ea.id} className="ar-robot-item" onClick={()=>setSelectedEA(ea)}><AndroidLogo src={ea.mentorLogo||image}/><strong>{ea.name}</strong><b>›</b></AndroidButton>)}
-    </div>
+    {mode!=='circle' && eas.length>1 && <div className="ar-home-secondary">{eas.map(ea=><AndroidButton key={ea.id} className="ar-robot-item" onClick={()=>setSelectedEA(ea)}><AndroidLogo src={ea.mentorLogo||image}/><strong>{ea.name}</strong><b>›</b></AndroidButton>)}</div>}
     <LicenseKeyModal isOpen={addOpen} onClose={()=>setAddOpen(false)} onSuccess={onAddEA} tc={themeColor}/>
   </main>;
 };
