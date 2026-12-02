@@ -2,8 +2,9 @@
 
 - [x] Use the uploaded TRADENEST_EA_pasted.html as the functional base for a separate Android-phone-only app; it is served on the existing tradenestea.app domain at https://tradnestea.app/android (no separate host, no DNS work).
 - [x] Serve the Android app page at the clean /android address with its own document, scripts and styles; the main app at / is unchanged.
-- [ ] Wait for the user's screenshots before implementing the new interfaces, layouts, colors and styles.
-- [ ] Build and verify the Android WebView shell, external PayFast return handling, uploads, back navigation and offline/error states after the visual reference arrives.
+- [x] Apply the supplied Settings, Neural Scanner, four card interfaces and circular Interface 4 layouts in /android only; phone-size presentation, interface/theme selection, background upload, Quotes navigation and chart upload checks pass. Exact pixel identity and signed-in live trading were not verified.
+- [x] Leave MetaTrader unchanged, as confirmed by the user.
+- [ ] Build and verify the Android WebView shell, external PayFast return handling, back navigation and offline/error states in a separate packaging task; this request changes the web screens only.
 
 # MT5 gateway connection
 
