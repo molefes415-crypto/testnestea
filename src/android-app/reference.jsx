@@ -3,6 +3,8 @@ const AndroidButton = ({className='', children, buttonRef, ...props}) => <button
 const AndroidAccentIcon = () => <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C10 7 5 10 5 15a7 7 0 0 0 14 0c0-5-5-8-7-13Zm-3 13c0 2 1 3 3 4-3 0-5-2-3-4Z"/></svg>;
 const AndroidQuotesIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 17 6-6 4 4 7-8M15 7h5v5"/></svg>;
 const AndroidTrashIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12l-1 15H7L6 6ZM4 3h6V1h4v2h6v2H4Z"/></svg>;
+const AndroidCalendarIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6M17 2v6M3 11h18M7 15h3M14 15h3M7 18h3"/></svg>;
+const AndroidStatusIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Zm0 10v8M3 8l9 5 9-5M7 5.8l9 5"/></svg>;
 const AndroidLogo = ({src, className=''}) => <div className={`ar-logo ${className}`}><img src={src || '/tradenest-logo.png'} alt="TradeNest EA robot" className={src ? '' : 'ar-default-logo'}/></div>;
 const AndroidReferenceNavigation = ({activeTab,onTabChange,tc,selectedEA,botSettings,running,onScanner,onAdd,onColorChange}) => {
   const [open,setOpen]=useState(false);
@@ -20,14 +22,14 @@ const AndroidReferenceNavigation = ({activeTab,onTabChange,tc,selectedEA,botSett
   },[open]);
   const go=tab=>{onTabChange(tab);close();};
   const command=callback=>{callback?.();close();};
-  const items=[['home','Home',<HomeIcon/>],['metatrader','MetaTrader',<AndroidQuotesIcon/>],['fundamentals','Fundamentals',<span>▦</span>],['performance','Performance',<ChartIcon/>],['settings','Settings',<SettingsIcon/>]];
+  const items=[['home','Home',<HomeIcon/>],['metatrader','MetaTrader',<AndroidQuotesIcon/>],['fundamentals','Fundamentals',<AndroidCalendarIcon/>],['performance','Performance',<ChartIcon/>],['settings','Settings',<SettingsIcon/>]];
   return <>
     <header className="ar-app-toolbar"><AndroidButton buttonRef={triggerRef} aria-label="Open sidebar" aria-expanded={open} aria-controls="android-sidebar" onClick={()=>setOpen(true)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 5h16v14H4zM15 5v14M8 9h3M8 13h3"/></svg></AndroidButton></header>
     {open && <><div className="ar-sidebar-backdrop" onClick={close}/><aside ref={drawerRef} id="android-sidebar" className="ar-sidebar" role="dialog" aria-modal="true" aria-label="App sidebar">
-      <div className="ar-sidebar-heading"><div className="ar-sidebar-brand"><span className="ar-sidebar-monogram" aria-hidden="true">TN</span><div><strong>TradeNest EA</strong><small>WORKSPACE</small></div></div><AndroidButton aria-label="Close sidebar" onClick={close}>×</AndroidButton></div>
-      {selectedEA && <div className="ar-sidebar-robot"><AndroidLogo src={botSettings.image||selectedEA.mentorLogo}/><span><strong>{botSettings.name||selectedEA.name}</strong><small>{running?'RUNNING':'IDLE'}</small></span></div>}
-      <nav aria-label="Main navigation">{items.map(([key,label,icon],index)=><AndroidButton key={key} className={`ar-sidebar-nav ${activeTab===key?'selected':''}`} aria-current={activeTab===key?'page':undefined} onClick={()=>go(key)}><span>{icon}</span><strong>{label}</strong><span className="ar-nav-index" aria-hidden="true">0{index+1}</span></AndroidButton>)}</nav>
-      <div className="ar-sidebar-commands"><AndroidButton onClick={()=>command(onScanner)}><span><ChartIcon/></span><div><strong>Chart Scanner</strong></div></AndroidButton><AndroidButton onClick={()=>command(onAdd)}><span><PlusIcon/></span><div><strong>Add New EA</strong></div></AndroidButton></div>
+      <div className="ar-sidebar-heading"><AndroidButton aria-label="Close sidebar" onClick={close}>×</AndroidButton><div className="ar-sidebar-brand"><AndroidLogo/><strong>TRADENEST EA</strong></div></div>
+      <div className="ar-sidebar-robot" data-running={running}><span className="ar-sidebar-status-icon"><AndroidStatusIcon/></span><span><strong>{selectedEA?botSettings.name||selectedEA.name:'ROBOT STATUS'}</strong><small><i/>{running?'RUNNING':'IDLE'}</small></span></div>
+      <nav aria-label="Main navigation">{items.map(([key,label,icon])=><AndroidButton key={key} className={`ar-sidebar-nav ${activeTab===key?'selected':''}`} aria-current={activeTab===key?'page':undefined} onClick={()=>go(key)}><span>{icon}</span><strong>{label}</strong><span className="ar-nav-chevron" aria-hidden="true">›</span></AndroidButton>)}</nav>
+      <div className="ar-sidebar-commands"><AndroidButton aria-label="Chart Scanner" onClick={()=>command(onScanner)}><span><ChartIcon/></span><strong>Chart Scanner</strong><span className="ar-sidebar-command-end"><AndroidAccentIcon/></span></AndroidButton><AndroidButton aria-label="Add New EA" onClick={()=>command(onAdd)}><span><PlusIcon/></span><strong>Add New Robot</strong></AndroidButton></div>
       <h2>APPEARANCE</h2><div className="ar-sidebar-appearance"><label><span>Hide Robot Image</span><input type="checkbox" checked={hideImage} onChange={e=>setHideImage(e.target.checked)}/></label></div>
       <div className="ar-sidebar-appearance"><h3><AndroidAccentIcon/> Glow Color</h3><div className="ar-sidebar-swatches">{Object.entries(colorMap).map(([name,color])=><AndroidButton key={name} aria-label={`${name} glow`} aria-pressed={tc?.accent===color.accent} style={{'--swatch':color.accent}} onClick={()=>onColorChange(color,name)}/>)}</div></div><small className="ar-sidebar-version">TRADENEST / ANDROID</small>
     </aside></>}
