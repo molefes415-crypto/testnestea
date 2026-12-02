@@ -1,5 +1,7 @@
 # TradeNest EA second Android app
 
+- [x] Fix chart screenshot selection in the Android WebView: corrected the supplied MainActivity so gallery return no longer reloads the page, retained its existing UI/PayFast/picker behavior, and added session-only scanner/image recovery. Seven web tests, three native lifecycle regression tests and phone-sized upload/reload/clear browser checks pass.
+- [ ] Compile and verify the corrected WebView APK on an installed Android phone — requires the complete Android Studio project and a physical/emulated device; only MainActivity and the manifest were supplied here.
 - [x] Redesign the Android sidebar as a right-side neon workspace with angular branding, numbered navigation and compact action tiles; 360px, 390px and desktop alignment, Settings/Home/Add New EA and Escape/focus checks pass. Trading unchanged; live scanner not tested.
 
 - [x] Replace the Android Home pill with an accessible sidebar; remove the marked interface shortcuts, Quotes heading and scanner extras while leaving MetaTrader and trading handlers unchanged. Phone navigation, Escape/focus, scanner upload and three page tests passed; no live trading tested.

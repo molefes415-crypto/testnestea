@@ -3372,8 +3372,8 @@ const HomeView = ({
     INDEX_SYMBOLS.forEach(s=>{SUFFIXES.forEach(sfx=>ALL_SYMBOLS.push('.'+s+sfx));});
 
     const ChartAnalyzer = ({ isOpen, onClose, onExecute, licenseSymbols = [], licenseKey = null }) => {
-      const [image, setImage] = useState(null);
-      const [preview, setPreview] = useState(null);
+      const [image, setImage] = useState(() => window.AndroidUploadRecovery?.readImage() || null);
+      const [preview, setPreview] = useState(() => window.AndroidUploadRecovery?.readImage() || null);
         const FOCUS_PAIRS = ['XAUUSD','US30','NAS100','BTCUSD'];
         // Strictly the user's Allowed symbols (activated in Quotes). No fallback.
         const allowedList = (Array.isArray(licenseSymbols) && licenseSymbols.length) ? licenseSymbols : [];
@@ -3438,7 +3438,28 @@ const HomeView = ({
        const cameraRef = useRef(null);
        const galleryRef = useRef(null);
        const toast = useToast();
-      const handleFile = (e) => { const file=e.target.files?.[0]; if(!file)return; const r=new FileReader(); r.onloadend=()=>{setPreview(r.result);setImage(r.result);setResult(null);}; r.readAsDataURL(file); };
+      const handleFile = (e) => {
+        const input = e.target;
+        const file = input.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          toast({title:'Image required',description:'Choose a chart screenshot from your gallery.',variant:'destructive'});
+          input.value = '';
+          return;
+        }
+        const r = new FileReader();
+        r.onloadend = () => {
+          const value = typeof r.result === 'string' ? r.result : null;
+          if (!value) return;
+          setPreview(value);
+          setImage(value);
+          setResult(null);
+          window.AndroidUploadRecovery?.saveImage(value);
+          input.value = '';
+        };
+        r.onerror = () => toast({title:'Upload failed',description:'The screenshot could not be read. Please choose it again.',variant:'destructive'});
+        r.readAsDataURL(file);
+      };
 
       const STRATEGIES = [
         {id:'all',label:'ALL',hint:'Consensus 5/5'},
@@ -3961,7 +3982,7 @@ const HomeView = ({
                 </div>
               )}
 
-              {(preview||result) && <button onClick={()=>{setPreview(null);setImage(null);setResult(null);}} style={{width:'100%',padding:12,borderRadius:10,background:'transparent',border:'1px solid rgba(255,255,255,0.06)',color:'rgba(255,255,255,0.35)',fontSize:11,cursor:'pointer',fontWeight:600,letterSpacing:1}}>↻ New Analysis</button>}
+              {(preview||result) && <button onClick={()=>{setPreview(null);setImage(null);setResult(null);window.AndroidUploadRecovery?.saveImage(null);}} style={{width:'100%',padding:12,borderRadius:10,background:'transparent',border:'1px solid rgba(255,255,255,0.06)',color:'rgba(255,255,255,0.35)',fontSize:11,cursor:'pointer',fontWeight:600,letterSpacing:1}}>↻ New Analysis</button>}
             </div>
           </div>
           <NewsPredictor isOpen={showNews} onClose={()=>setShowNews(false)} symbol={symbol} onChangeSymbol={setSymbol} platform="MT5" onExecute={(sig)=>{ setShowNews(false); onClose(); onExecute?.({direction:sig.direction,entry:sig.entry,tp:sig.tp,sl:sig.sl,lotSize:sig.lotSize,platform:'MT5'}, symbol, 1); }}/>
@@ -4608,7 +4629,8 @@ const HomeView = ({
 
       const [tradingEA, setTradingEA] = useState(null);
       const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-      const [showChartAnalyzer, setShowChartAnalyzer] = useState(initialView === 'chart');
+      const [showChartAnalyzer, setShowChartAnalyzer] = useState(initialView === 'chart' || window.AndroidUploadRecovery?.isOpen());
+      useEffect(()=>{window.AndroidUploadRecovery?.setOpen(showChartAnalyzer);},[showChartAnalyzer]);
       useEffect(()=>{const listener=e=>{if(e.origin!==window.location.origin || e.data?.type!=='tn-open-chart')return;const trusted=Array.from(document.querySelectorAll('iframe')).some(f=>f.contentWindow===e.source);if(trusted)setShowChartAnalyzer(true);};window.addEventListener('message',listener);return()=>window.removeEventListener('message',listener);},[]);
       // License gate for chart scanner (no daily quota)
       const handleOpenChartAnalyzer = useCallback(() => {

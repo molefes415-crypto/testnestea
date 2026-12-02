@@ -6,11 +6,12 @@
 import referenceLogo from "@/android-app/assets/tradenest-android-logo.png.asset.json";
 
 export async function androidAppResponse(): Promise<Response> {
-  const [{ default: source }, { default: presentation }, { default: css }, { default: theme }] = await Promise.all([
+  const [{ default: source }, { default: presentation }, { default: css }, { default: theme }, { default: uploadRecovery }] = await Promise.all([
     import("@/android-app/tradenest-android.html?raw"),
     import("@/android-app/reference.jsx?raw"),
     import("@/android-app/reference.css?raw"),
     import("@/styles.css?raw"),
+    import("@/android-app/upload-recovery.js?raw"),
   ]);
   const tokens = theme.match(/\.android-reference-tokens\s*\{[^}]+\}/)?.[0] || "";
   const home = `case 'home':
@@ -23,7 +24,7 @@ export async function androidAppResponse(): Promise<Response> {
   const html = source
     .replace('<html lang="en">', '<html lang="en" class="android-reference-tokens">')
     .replace('</head>', `<meta name="description" content="TradeNest EA Android workspace with neon robot interfaces, Neural Scanner and account management."><meta property="og:title" content="TradeNest EA Android"><meta property="og:description" content="TradeNest EA Android workspace with neon robot interfaces, Neural Scanner and account management."><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><style>${tokens}\n${css}</style></head>`)
-    .replace('    const App = ', `${presentation.replaceAll("'/tradenest-logo.png'", JSON.stringify(referenceLogo.url))}\n    const App = `)
+    .replace('    const App = ', `${uploadRecovery}\n${presentation.replaceAll("'/tradenest-logo.png'", JSON.stringify(referenceLogo.url))}\n    const App = `)
     .replace("case 'home':", home)
     .replace("case 'settings': return <SettingsView", "case 'settings': return <AndroidReferenceSettings")
     .replace('<BottomTabBar activeTab={activeTab} onTabChange={setActiveTab} tc={themeColor}/>', '<AndroidReferenceNavigation activeTab={activeTab} onTabChange={tab=>{setShowChartAnalyzer(false);setActiveTab(tab);}} tc={themeColor} selectedEA={selectedEA} botSettings={botSettings} running={showDraggableIcon} onScanner={handleOpenChartAnalyzer} onAdd={()=>setShowAddRobot(true)} onColorChange={handleColorChange}/>')
