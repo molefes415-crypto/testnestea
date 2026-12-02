@@ -1,7 +1,8 @@
 # TradeNest EA second Android app
 
 - [ ] Use the uploaded TRADENEST_EA_pasted.html as the functional base for a separate Android-phone-only WebView app; preserve verified MT5/payment flows.
-- [ ] Prepare the second app at android.tradenestea.app pending the user's address confirmation; do not change DNS without confirmation.
+- [x] Confirm android.tradenestea.app as the separate Android WebView app address.
+- [ ] Connect android.tradenestea.app — blocked because the domain check reports no responding nameservers for tradenestea.app and neither host is currently listed among this project's web custom domains.
 - [ ] Wait for the user's screenshots before implementing the new interfaces, layouts, colors and styles.
 - [ ] Build and verify the Android WebView shell, external PayFast return handling, uploads, back navigation and offline/error states after the visual reference arrives.
 
