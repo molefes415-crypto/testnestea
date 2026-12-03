@@ -4,6 +4,10 @@ export function isMT5SessionExpired(error: unknown) {
   return error instanceof Error && /MT5 gateway \((401|403)\)|different account|mismatch/i.test(error.message);
 }
 
+export function isMT5Disconnected(error: unknown) {
+  return error instanceof Error && /MT5 gateway \(409\)|MT5 account is disconnected|worker is offline|manual reconnect/i.test(error.message);
+}
+
 export function createMT5Service(request: typeof fetch = fetch, options: { retryReadFailures?: boolean } = {}) {
   // A host timeout page lacks CORS headers, so the browser reports it as a network error; probe health to tell them apart.
   async function gatewayOnline() {
@@ -17,7 +21,7 @@ export function createMT5Service(request: typeof fetch = fetch, options: { retry
       return false;
     }
   }
-  async function call(action: "link" | "proxy" | "health", path?: string, token?: string, method = "GET", body?: unknown) {
+  async function call(action: "link" | "reconnect" | "proxy" | "health", path?: string, token?: string, method = "GET", body?: unknown) {
     const url = new URL(MT5_GATEWAY_BASE);
     url.searchParams.set("a", action);
     if (path) url.searchParams.set("p", path);
@@ -26,7 +30,7 @@ export function createMT5Service(request: typeof fetch = fetch, options: { retry
     if (token) headers.set("X-MT5-Token", token);
     let response: Response;
     try {
-      const send = () => request(url.toString(), { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(action === "link" ? 200000 : 30000), redirect: "error", credentials: "omit" });
+      const send = () => request(url.toString(), { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(action === "link" || action === "reconnect" ? 200000 : 30000), redirect: "error", credentials: "omit" });
       try { response = await send(); }
       catch (error) {
         // Only opted-in read requests can recover; never replay a trading write or login.
@@ -74,10 +78,15 @@ export function createMT5Service(request: typeof fetch = fetch, options: { retry
       if (typeof data.token !== "string" || !data.token || typeof data.account_id !== "string" || data.account?.connected !== true || data.account.login !== login) throw new Error("Gateway did not confirm this MT5 account connection.");
       return data as { account_id: string; token: string; account: MT5Account };
     },
+    async reconnect(token: string, password: string) {
+      if (!token) throw new Error("Your saved MT5 session is missing. Link the account again.");
+      if (!password || password.length > 256) throw new Error("Enter your MT5 trading password.");
+      return call("reconnect", undefined, token, "POST", { password });
+    },
     async account(token: string): Promise<MT5Account> {
       const data = await proxy(token, "account");
       if (typeof data.login !== "number" || typeof data.balance !== "number" || typeof data.server !== "string") throw new Error("Gateway returned incomplete account details.");
-      if (data.connected === false) throw new Error("MT5 account is disconnected. Link the account again with its trading password.");
+      if (data.connected === false) throw new Error("MT5 account is disconnected. Use Reconnect with its trading password.");
       return data;
     },
     positions: (token: string) => proxy(token, "positions"),

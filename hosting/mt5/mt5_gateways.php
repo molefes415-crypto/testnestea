@@ -5,6 +5,7 @@
  * Portal proxy between your app and the self-hosted MT5 gateway.
  *   GET  ?a=health            check portal -> gateway connection and admin key (no secrets shown)
  *   POST ?a=link              link a user's MT5 account (uses the admin key)
+ *   POST ?a=reconnect         reconnect the token's existing account (no admin key)
  *   *    ?a=proxy&p=<path>    forward a call as the user (header X-MT5-Token)
  *
  * The admin key lives ONLY here. Never put it in the app or in public files.
@@ -138,6 +139,22 @@ if ($action === 'link' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         [$st, $raw] = gw('POST', '/admin/accounts', $adminHdr, $payload, 220);
     }
     out($raw, $st);   // success => { account_id, token, account }
+}
+
+// ====== RECONNECT: restart the token's existing terminal, never create or replace it ======
+if ($action === 'reconnect') {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') out(['detail' => 'Method not allowed'], 405);
+    $token = trim($_SERVER['HTTP_X_MT5_TOKEN'] ?? '');
+    if ($token === '') out(['detail' => 'Missing token'], 401);
+    $rawBody = file_get_contents('php://input');
+    $b = json_decode($rawBody, true);
+    $password = is_array($b) ? ($b['password'] ?? '') : '';
+    if (!is_string($password) || $password === '' || strlen($password) > 256) {
+        out(['detail' => 'Broker password is required.'], 400);
+    }
+    @set_time_limit(240);
+    [$st, $raw] = gw('POST', '/reconnect', ['Authorization: Bearer ' . $token, 'Content-Type: application/json'], json_encode(['password' => $password]), 220);
+    out($raw, $st);
 }
 
 // ====== PROXY: forward a call as the user ======

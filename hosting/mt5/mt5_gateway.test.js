@@ -8,6 +8,20 @@ test('MT5 linking does not require an active app subscription', () => {
   expect(source).toContain("gw('POST', '/admin/accounts', $adminHdr, $payload, 220)");
 });
 
+test('reconnect keeps the existing personal token and never uses admin linking or deletion', () => {
+  const start = source.indexOf("if ($action === 'reconnect')");
+  const end = source.indexOf("// ====== PROXY:", start);
+  const block = source.slice(start, end);
+  expect(start).toBeGreaterThan(-1);
+  expect(block).toContain("$_SERVER['HTTP_X_MT5_TOKEN']");
+  expect(block).toContain("gw('POST', '/reconnect'");
+  expect(block).toContain("'Authorization: Bearer ' . $token");
+  expect(block).toContain("json_encode(['password' => $password])");
+  expect(block).not.toContain('ADMIN_KEY');
+  expect(block).not.toContain('/admin/accounts');
+  expect(block).not.toContain("gw('DELETE'");
+});
+
 test('re-linking replaces a terminal only after the broker verifies the password', () => {
   const block = source.slice(source.indexOf('if ($st === 409)'));
   const check = block.indexOf('broker_password_ok(');

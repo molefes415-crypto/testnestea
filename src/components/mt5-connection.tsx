@@ -3,7 +3,7 @@ import { ArrowLeft, Eye, EyeOff, LockKeyhole, Plus, RefreshCw, ShieldCheck, Unli
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useWalletMotion } from "@/hooks/use-wallet-motion";
-import { createMT5Service, isMT5SessionExpired } from "@/lib/mt5-service";
+import { createMT5Service, isMT5Disconnected, isMT5SessionExpired } from "@/lib/mt5-service";
 import { type MT5Account, readExistingMT5Identity } from "@/lib/mt5-contract";
 import { ACTIVE_KEY, SAVED_KEY, parseSaved, removeSaved, upsertSaved, firstFourLoginDigits, type SavedMT5Account } from "@/lib/mt5-saved-accounts";
 import mt5LogoUrl from "@/assets/mt5-transparent.png";
@@ -35,7 +35,7 @@ function BrokerLogo({ server, large = false }: { server: string; large?: boolean
   return <img src={broker?.logo ?? mt5Logo.url} alt={broker ? `${broker.name} logo` : "MetaTrader 5"} className={large ? "mx-auto h-16 w-24 object-contain" : "mt-1 h-11 w-12 object-contain"} />;
 }
 
-type Status = "checking" | "verified" | "expired" | "unavailable";
+type Status = "checking" | "verified" | "expired" | "unavailable" | "disconnected";
 
 export function AccountCardFace({ login, server, info, status }: { login: number; server: string; info?: MT5Account; status: Status }) {
   const connected = status === "verified" && info?.connected !== false;
@@ -82,6 +82,7 @@ export function MT5Connection() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerBroker, setPickerBroker] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
+  const [reconnectToken, setReconnectToken] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -112,12 +113,23 @@ export function MT5Connection() {
   }
   function connectionFailed(t: string, error: unknown) {
     const expired = isMT5SessionExpired(error);
-    setStatus(s => ({ ...s, [t]: expired ? "expired" : "unavailable" }));
+    const disconnected = !expired && isMT5Disconnected(error);
+    setStatus(s => ({ ...s, [t]: expired ? "expired" : disconnected ? "disconnected" : "unavailable" }));
     if (localStorage.getItem(ACTIVE_KEY) === t) {
       if (expired) clearActive();
       else { setToken(t); localStorage.removeItem("mt_connected_mt5"); }
     }
     setMessage(error instanceof Error ? error.message : "Connection could not be verified.");
+  }
+
+  function beginReconnect(a: SavedMT5Account) {
+    setReconnectToken(a.token);
+    setServer(a.server);
+    setAccountNumber(String(a.login));
+    setPassword("");
+    setMessage("");
+    setNotice(`Reconnecting keeps ${a.login} and its existing saved session.`);
+    setView("login");
   }
 
   useEffect(() => {
@@ -176,25 +188,35 @@ export function MT5Connection() {
 
   async function connect(event: FormEvent) {
     event.preventDefault();
+    if (loading) return;
     if (!server) { setMessage("Choose your broker server first."); return; }
     setLoading(true);
     setMessage("");
     setNotice("");
+    const existingToken = reconnectToken;
     try {
-      const identity = readExistingMT5Identity(localStorage.getItem("userProfile"));
-      if (!identity) {
-        setMessage("Open MT5 from your signed-in Trade Nest EA app. Your existing email and mentor ID are required.");
-        return;
+      let sessionToken = existingToken;
+      if (existingToken) {
+        // Reconnect only the existing token's terminal. Never link, delete or replace the account.
+        await service.reconnect(existingToken, password);
+      } else {
+        const identity = readExistingMT5Identity(localStorage.getItem("userProfile"));
+        if (!identity) {
+          setMessage("Open MT5 from your signed-in Trade Nest EA app. Your existing email and mentor ID are required.");
+          return;
+        }
+        // Linking is reserved for an intentional new-account login.
+        const result = await service.connect({ server, accountNumber, password }, identity);
+        sessionToken = result.token;
       }
-      // Gateway logs into the broker with these details — wrong password/server is rejected here.
-      const result = await service.connect({ server, accountNumber, password }, identity);
-      const info = await service.account(result.token);
-      if (info.login !== Number(accountNumber)) throw new Error("Gateway returned a different account. Connection not confirmed.");
+      const info = await service.account(sessionToken);
+      if (info.login !== Number(accountNumber) || info.server.toLowerCase() !== server.toLowerCase()) throw new Error("Gateway returned a different account. Connection not confirmed.");
       const old = saved.find(a => a.login === info.login && a.server.toLowerCase() === info.server.toLowerCase());
-      persist(upsertSaved(saved, { token: result.token, login: info.login, server: info.server, currency: info.currency }));
-      setStatus(s => { const n = { ...s, [result.token]: "verified" as Status }; if (old) delete n[old.token]; return n; });
-      activate(result.token, info);
-      setNotice(`Login verified · ${info.server} · ${info.login}`);
+      persist(upsertSaved(saved, { token: sessionToken, login: info.login, server: info.server, currency: info.currency }));
+      setStatus(s => { const n = { ...s, [sessionToken]: "verified" as Status }; if (old && old.token !== sessionToken) delete n[old.token]; return n; });
+      activate(sessionToken, info);
+      setNotice(`${existingToken ? "Reconnected" : "Login verified"} · ${info.server} · ${info.login}`);
+      setReconnectToken("");
       setServer("");
       setAccountNumber("");
       setView("accounts");
@@ -218,7 +240,12 @@ export function MT5Connection() {
       setNotice(`Switched to ${info.server} · ${info.login}`);
     } catch (error) {
       connectionFailed(a.token, error);
+      if (isMT5Disconnected(error)) {
+        beginReconnect(a);
+        return;
+      }
       if (!isMT5SessionExpired(error)) return;
+      setReconnectToken("");
       setServer(a.server);
       setAccountNumber(String(a.login));
       setView("login");
@@ -274,12 +301,12 @@ export function MT5Connection() {
             }));
             setBusy("");
           }}><RefreshCw className={busy === "refresh" ? "animate-spin" : ""} /></Button>
-          <Button variant="ghost" size="icon" aria-label="Add MT5 account" title="Add MT5 account" onClick={() => { setMessage(""); setNotice(""); setView("login"); }}><Plus className="size-7" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Add MT5 account" title="Add MT5 account" onClick={() => { setReconnectToken(""); setMessage(""); setNotice(""); setView("login"); }}><Plus className="size-7" /></Button>
         </header>
         {accountAlerts}
         {account && <section key={`${account.server}:${account.login}`} data-wallet-id={`${account.server}:${account.login}`} className="mt5-account-block mt5-bank-card mt5-wallet-card mt5-wallet-card-active" aria-label="Active account">
           <AccountCardFace login={account.login} server={account.server} info={account} status={status[token] ?? "checking"} />
-          <div className="mt-2 flex items-center justify-between"><span className="text-xs text-primary">Main account</span><Button variant="ghost" size="sm" disabled={Boolean(busy)} aria-label={`Unlink ${account.login}`} onClick={() => { const entry = saved.find(a => a.token === token); if (entry) void unlink(entry); }}><Unlink className="size-4" />Unlink</Button></div>
+          <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-primary">Main account</span><span className="flex items-center gap-1">{status[token] === "disconnected" && <Button variant="ghost" size="sm" disabled={Boolean(busy)} aria-label={`Reconnect ${account.login}`} onClick={() => { const entry = saved.find(a => a.token === token); if (entry) beginReconnect(entry); }}><RefreshCw className="size-4" />Reconnect</Button>}<Button variant="ghost" size="sm" disabled={Boolean(busy)} aria-label={`Unlink ${account.login}`} onClick={() => { const entry = saved.find(a => a.token === token); if (entry) void unlink(entry); }}><Unlink className="size-4" />Unlink</Button></span></div>
         </section>}
         <section className="mt5-wallet-chooser" aria-label="Saved accounts">
           <h2 className="mb-3 px-2 text-sm text-muted-foreground">Other accounts</h2>
@@ -291,7 +318,7 @@ export function MT5Connection() {
               <Button variant="ghost" className="mt5-account-select" disabled={Boolean(busy) || s === "checking"} onClick={() => void switchTo(a)} aria-label={`Switch to ${a.login}`}>
                 <AccountCardFace login={a.login} server={a.server} info={info} status={s} />
               </Button>
-              <div className="mt5-wallet-card-actions flex items-center justify-between px-4 pb-2"><span className="text-xs text-muted-foreground">{s === "verified" ? "Verified" : s === "expired" ? "Log in again" : s === "unavailable" ? "Connection unavailable" : "Verifying session"}</span><Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void unlink(a)} title={`Unlink ${a.login}`} aria-label={`Unlink ${a.login}`}><Unlink className="size-4" />Unlink</Button></div>
+              <div className="mt5-wallet-card-actions flex items-center justify-between gap-2 px-4 pb-2"><span className="text-xs text-muted-foreground">{s === "verified" ? "Verified" : s === "expired" ? "Log in again" : s === "disconnected" ? "Reconnect required" : s === "unavailable" ? "Connection unavailable" : "Verifying session"}</span><span className="flex items-center gap-1">{s === "disconnected" && <Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => beginReconnect(a)} aria-label={`Reconnect ${a.login}`}><RefreshCw className="size-4" />Reconnect</Button>}<Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void unlink(a)} title={`Unlink ${a.login}`} aria-label={`Unlink ${a.login}`}><Unlink className="size-4" />Unlink</Button></span></div>
             </li>;
           })}
           </ul>
@@ -307,18 +334,18 @@ export function MT5Connection() {
     <main className="mt5-workspace min-h-screen bg-background px-5 py-8 text-foreground">
       <MT5Background />
       <div className="mx-auto max-w-lg">
-        <div className="mb-4 flex items-center gap-3"><Button type="button" variant="ghost" size="icon" aria-label="Back to accounts" onClick={() => setView("accounts")}><ArrowLeft /></Button><h1 className="text-base font-semibold">Add account</h1></div>
+        <div className="mb-4 flex items-center gap-3"><Button type="button" variant="ghost" size="icon" aria-label="Back to accounts" disabled={loading} onClick={() => { setReconnectToken(""); setPickerOpen(false); setView("accounts"); }}><ArrowLeft /></Button><h1 className="text-base font-semibold">{reconnectToken ? "Reconnect account" : "Add account"}</h1></div>
         <div className="mt5-neon-header py-5 text-center font-bold text-primary">MT5 ACCOUNT</div>
         <div className="py-6 text-center">
-          <div role="status" className="mb-6 flex items-center justify-center gap-2 text-xs font-semibold uppercase text-muted-foreground"><span className="size-2 rounded-full bg-primary" />{loading ? "Verifying login…" : account ? `MT5 Connected · ${account.login}` : "MT5 Disconnected"}</div>
+          <div role="status" className="mb-6 flex items-center justify-center gap-2 text-xs font-semibold uppercase text-muted-foreground"><span className="size-2 rounded-full bg-primary" />{loading ? reconnectToken ? "Reconnecting…" : "Verifying login…" : account ? `MT5 Connected · ${account.login}` : "MT5 Disconnected"}</div>
           <img src={mt5Logo.url} alt="MT5" className="mx-auto mb-5 size-22 rounded-lg object-contain" />
-          <h2 className="mt5-neon-title text-base font-black uppercase">MT5 Login Details</h2>
+          <h2 className="mt5-neon-title text-base font-black uppercase">{reconnectToken ? "Reconnect MT5 Account" : "MT5 Login Details"}</h2>
         </div>
         <form onSubmit={connect} className="space-y-4">
           <div className="space-y-2"><label htmlFor="mt5-server" className="text-sm font-medium">Broker server</label>
             <div className="relative">
-              <Input id="mt5-server" readOnly value={server} placeholder="Choose your server" onClick={() => { setPickerOpen(o => !o); setPickerBroker(""); }} className="mt5-neon-field h-14 cursor-pointer bg-card caret-transparent" />
-              {pickerOpen && <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto mt5-neon-field rounded-md bg-card p-1 text-foreground shadow-lg backdrop-blur-md">
+              <Input id="mt5-server" readOnly value={server} placeholder="Choose your server" onClick={() => { if (!reconnectToken) { setPickerOpen(o => !o); setPickerBroker(""); } }} className={`mt5-neon-field h-14 bg-card caret-transparent ${reconnectToken ? "" : "cursor-pointer"}`} />
+              {!reconnectToken && pickerOpen && <div className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto mt5-neon-field rounded-md bg-card p-1 text-foreground shadow-lg backdrop-blur-md">
                 {!pickerBroker ? BROKER_SERVERS.map(b => <button key={b.broker} type="button" onClick={() => setPickerBroker(b.broker)} className="flex w-full items-center justify-between rounded px-3 py-3 text-left text-sm font-semibold hover:bg-muted"><span>{b.broker}</span><span className="text-xs text-muted-foreground">›</span></button>)
                 : <>
                   <button type="button" onClick={() => setPickerBroker("")} className="w-full rounded px-3 py-2 text-left text-xs text-muted-foreground hover:bg-muted">‹ {pickerBroker}</button>
@@ -327,11 +354,11 @@ export function MT5Connection() {
               </div>}
             </div>
           </div>
-          <div className="space-y-2"><label htmlFor="mt5-account" className="text-sm font-medium">MT5 account number</label><Input id="mt5-account" value={accountNumber} onChange={e => setAccountNumber(e.target.value)} required inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} autoComplete="off" className="mt5-neon-field h-14 bg-card" placeholder="Login" /></div>
+          <div className="space-y-2"><label htmlFor="mt5-account" className="text-sm font-medium">MT5 account number</label><Input id="mt5-account" value={accountNumber} readOnly={Boolean(reconnectToken)} onChange={e => setAccountNumber(e.target.value)} required inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} autoComplete="off" className="mt5-neon-field h-14 bg-card" placeholder="Login" /></div>
           <div className="space-y-2"><label htmlFor="mt5-password" className="text-sm font-medium">MT5 trading password</label><div className="relative"><Input id="mt5-password" value={password} onChange={e => setPassword(e.target.value)} type={showPassword ? "text" : "password"} required maxLength={256} autoComplete="off" className="mt5-neon-field h-14 bg-card pr-12" /><Button type="button" variant="ghost" size="icon" title={showPassword ? "Hide password" : "Show password"} aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)} className="absolute right-1 top-1.5">{showPassword ? <EyeOff /> : <Eye />}</Button></div></div>
           {message && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm leading-relaxed text-foreground">{message}</div>}
           {notice && <div role="status" className="rounded-md border border-primary/40 bg-primary/10 p-4 text-sm text-foreground">{notice}</div>}
-          <Button type="submit" size="lg" className="mt5-neon-field h-14 w-full bg-card uppercase text-foreground" disabled={loading}><LockKeyhole />{loading ? "Verifying Login…" : "Link MT5 Account Details"}</Button>
+          <Button type="submit" size="lg" className="mt5-neon-field h-14 w-full bg-card uppercase text-foreground" disabled={loading}>{reconnectToken ? <RefreshCw /> : <LockKeyhole />}{loading ? reconnectToken ? "Reconnecting…" : "Verifying Login…" : reconnectToken ? "Reconnect Existing Account" : "Link MT5 Account Details"}</Button>
         </form>
 
       </div>

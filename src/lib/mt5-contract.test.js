@@ -66,6 +66,24 @@ describe("MT5 gateway safety", () => {
     expect(JSON.parse(sent.init.body)).toEqual({ login: 123456, password: "test-only", server: "JustMarkets-Demo", email: "client@example.test", adminId: "7" });
     expect(sent.url.includes("test-only")).toBe(false);
   });
+  test("reconnect uses the saved token and password without linking or replacing the account", async () => {
+    let sent;
+    const service = createMT5Service(async (url, init) => { sent = { url, init }; return Response.json({ login: 123456, server: "JustMarkets-Demo", connected: true }); });
+    await service.reconnect("existing-token", "test-only");
+    expect(sent.url).toBe("https://tradenestea.com/admin/api/mt5_gateways.php?a=reconnect");
+    expect(sent.init.method).toBe("POST");
+    expect(sent.init.headers.get("X-MT5-Token")).toBe("existing-token");
+    expect(sent.init.headers.get("Content-Type")).toBe("application/json");
+    expect(JSON.parse(sent.init.body)).toEqual({ password: "test-only" });
+    expect(sent.url.includes("test-only")).toBe(false);
+    expect(sent.url.includes("a=link")).toBe(false);
+  });
+  test("reconnect is never retried after an ambiguous transport failure", async () => {
+    let calls = 0;
+    const service = createMT5Service(async () => { calls++; throw new TypeError("Failed to fetch"); }, { retryReadFailures: true });
+    await expect(service.reconnect("existing-token", "test-only")).rejects.toThrow("could not reach");
+    expect(calls).toBe(1);
+  });
   test("account proxy sends personal token only in the documented header", async () => {
     let sent;
     const service = createMT5Service(async (url, init) => { sent = { url, init }; return Response.json({ login: 123456, balance: 1000, server: "JustMarkets-Demo" }); });

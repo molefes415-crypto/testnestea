@@ -24,4 +24,9 @@ describe('Android app page on tradenestea.app', () => {
     expect(html).toContain('admin/api/mt5_gateways.php');
     expect(html).not.toContain('mt5_gateway.php');
   });
+
+  it('uses the shared MT5 account screen so reconnection matches the website', async () => {
+    const html = await body();
+    expect(html).toContain("src={performance ? '/performance' : '/mt5'}");
+  });
 });

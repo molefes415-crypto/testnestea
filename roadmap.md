@@ -13,6 +13,9 @@
 
 # MT5 gateway connection
 
+- [x] Restore disconnected saved MT5 accounts through POST `?a=reconnect` with the existing personal token and JSON password, never `link`; shared `/mt5` screen covers both the main app and `/android`. Thirty connection/sharing tests, PHP syntax and phone-sized end-to-end reconnect flows pass with zero link calls and unchanged tokens.
+- [ ] Deploy `hosting/mt5/mt5_gateways.php` to `admin/api/` and verify a real disconnected broker session — requires PHP hosting access and the client's MT5 session; no live reconnect was attempted here.
+
 - [x] Correct Android subscription pop-up, full page and payment helper creation/status/access addresses to the existing portal PHP APIs; retain trusted Cloud checkout launch and optional cancellation. Deliver updated pop-up; installed-device checkout still requires Android project and a payment.
 
 - [x] Deliver standalone Android Kotlin News-only Fundamentals kit with tappable event automation panel, flags, SAST calendar, personal-token PHP gateway, 200-second linking timeout and local scanner; core Kotlin compiles, 15 Kotlin and 10 server regression tests pass. Clean source ZIP prepared. Compose compilation/device rendering and live trading remain unverified without the complete Android project/demo session; publish the new automation adapter before using it from Android.
