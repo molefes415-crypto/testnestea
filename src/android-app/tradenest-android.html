@@ -4909,7 +4909,7 @@ const HomeView = ({
              if (cancelled) return;
               const changed = JSON.stringify(updated) !== JSON.stringify(saved);
               if (changed) {
-                localStorage.setItem('savedEAs', JSON.stringify(updated));
+                try { localStorage.setItem('savedEAs', JSON.stringify(updated.map(e=>({...e,signals:{}})))); } catch(err) { console.warn('[savedEAs] save failed', err); }
                 setEas(updated);
               }
               let primary = updated[0];
@@ -5065,7 +5065,7 @@ const HomeView = ({
           });
           const data = await resp.json();
           console.log('License API Response', data);
-          console.log('Signals Object', data.signals);
+          
           console.log('[SIGNALS] allowedSymbols keys', Object.keys(allowedSymbols||{}));
 
           if (!data?.success) {
@@ -5083,15 +5083,13 @@ const HomeView = ({
           else if (data?.signals && typeof data.signals === 'object') {
             for (const [sym, arr] of Object.entries(data.signals)) {
               console.log('Symbol', sym);
-              console.log('Signal List', arr);
-              console.log('[SIGNALS] Symbol', sym, 'Signal List', arr);
+              console.log('[SIGNALS] Symbol', sym, 'unread', Array.isArray(arr)?arr.length:0);
               if (Array.isArray(arr)) arr.forEach(s => list.push({ ...s, symbol: s.symbol || sym }));
             }
           }
           if (list.length === 0 && data?.ea?.signals && typeof data.ea.signals === 'object') {
             for (const [sym, arr] of Object.entries(data.ea.signals)) {
               console.log('Symbol', sym);
-              console.log('Signal List', arr);
               if (Array.isArray(arr)) arr.forEach(s => list.push({ ...s, symbol: s.symbol || sym }));
             }
           }
