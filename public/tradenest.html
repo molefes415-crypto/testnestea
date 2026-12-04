@@ -295,6 +295,7 @@
   <script src="/indicator-runtime.js"></script>
   <script src="/technical-indicators.js"></script>
   <script src="/mt5-local-robot.js"></script>
+  <script src="/robot-signal-policy.js"></script>
   <script type="text/babel">
     // Subscription bypass removed — /api/public/check-subscription now hits the real portal
     // so email activation on tradenestea.com is enforced. Live licence + mentor data is
@@ -5017,9 +5018,15 @@ const HomeView = ({
       };
 
       // ====== Signal Polling ======
-      const seenSignalIdsRef = useRef(new Set(
-        JSON.parse(localStorage.getItem('seenSignalIds') || '[]')
-      ));
+      const seenSignalIdsRef = useRef(new Set());
+      const signalSessionRef = useRef(null);
+      useEffect(() => {
+        const scope = selectedEA?.licenseKey;
+        if (scope && botRunning && !autoScanEnabled) {
+          signalSessionRef.current = { scope, token: botSessionRef.current, ready: false, busy: false, policy: window.TradeNestSignalPolicy.create(localStorage, scope) };
+        }
+        return () => { signalSessionRef.current = null; };
+      }, [selectedEA?.licenseKey, botRunning, autoScanEnabled]);
       const processingSignalIdsRef = useRef(new Set());
       const [pendingSignal, setPendingSignal] = useState(null); // signal waiting for user confirm or auto-execute
 
@@ -5037,7 +5044,9 @@ const HomeView = ({
       const normalizeSymbol = (s) => String(s || ''); // case-sensitive exact matching only
 
       const processSignals = useCallback(async (ea) => {
-        if (!ea?.licenseKey) return;
+        const session = signalSessionRef.current;
+        if (!ea?.licenseKey || !session || session.scope !== ea.licenseKey || session.token !== botSessionRef.current || session.token !== localStorage.getItem('mt_accountId_mt5') || session.busy) return;
+        session.busy = true;
         try {
           console.log('[SIGNALS] Polling validate_licensekeys.php for licence key', String(ea.licenseKey).slice(0,6)+'...');
           const resp = await fetch('https://tradenestea.com/admin/api/validate_licensekeys.php', {
@@ -5046,7 +5055,7 @@ const HomeView = ({
             body: JSON.stringify({ key: ea.licenseKey, device_id: getDeviceId() }),
           });
           const data = await resp.json();
-          console.log('License API Response', data);
+          if (!resp.ok || signalSessionRef.current !== session || session.token !== botSessionRef.current || session.token !== localStorage.getItem('mt_accountId_mt5')) return;
           
           console.log('[SIGNALS] allowedSymbols keys', Object.keys(allowedSymbols||{}));
 
@@ -5076,10 +5085,12 @@ const HomeView = ({
             }
           }
 
-          if (list.length === 0) {
-            console.log('[SIGNALS] No unread signals returned by validate_licensekeys.php');
-            return;
+          if (!session.ready) {
+            session.policy.baseline(list);
+            session.ready = true;
+            return; // Skip all signals already present when Start first connects.
           }
+          if (list.length === 0) return;
 
           // Build normalized lookup of allowed symbols
           const allowedEntries = Object.entries(allowedSymbols||{});
@@ -5089,21 +5100,15 @@ const HomeView = ({
           for (const sig of list) {
             const sigId = String(sig.id ?? sig.signal_id ?? '');
             if (!sigId) continue;
-            if (seenSignalIdsRef.current.has(sigId)) console.log('[SIGNALS] signal id was seen locally, but backend still says unread so processing again', sigId);
+            if (!session.policy.claim(sig)) continue;
             if (processingSignalIdsRef.current.has(sigId)) { console.log('[SIGNALS] skip in-flight', sigId); continue; }
             const rawSymbol = sig.symbol || sig.pair;
-            if (!rawSymbol) { await markSignalRead(sigId); continue; }
+            if (!rawSymbol) continue;
             const norm = normalizeSymbol(rawSymbol);
             const match = allowedNorm.get(norm);
             console.log('[SIGNALS] try match', rawSymbol, '->', norm, 'matched?', !!match);
             // STRICT: only execute if the signal symbol matches a symbol the user enabled in QUOTES.
-            if (!match) {
-              console.log('[SIGNALS] symbol', rawSymbol, 'not in user-allowed symbols — marking read and skipping');
-              await markSignalRead(sigId);
-              seenSignalIdsRef.current.add(sigId);
-              try { localStorage.setItem('seenSignalIds', JSON.stringify(Array.from(seenSignalIdsRef.current))); } catch(_) {}
-              continue;
-            }
+            if (!match) continue; // Skip locally, never consume another client's signal.
             const cfg = match.cfg || {};
             const direction = String(sig.direction || sig.action || sig.type || '').toUpperCase();
             const numTrades = Math.max(1, Math.min(50, parseInt(cfg.numTrades, 10) || 1));
@@ -5115,6 +5120,8 @@ const HomeView = ({
               lotSize: parseFloat(sig.lot ?? sig.lotSize ?? sig.lot_size) || parseFloat(cfg.lotSize) || 0.01,
               platform: cfg.platform || 'MT5',
               signalId: sigId,
+              signalScope: session.scope,
+              token: session.token,
               numTrades,
               entry: 'MARKET',
             };
@@ -5122,15 +5129,18 @@ const HomeView = ({
             processingSignalIdsRef.current.add(sigId);
             // Mark seen IMMEDIATELY so the same signal can't pop again on the next 15s poll.
             seenSignalIdsRef.current.add(sigId);
-            try { localStorage.setItem('seenSignalIds', JSON.stringify(Array.from(seenSignalIdsRef.current))); } catch(_) {}
             await markSignalRead(sigId);
+            if (signalSessionRef.current !== session) { processingSignalIdsRef.current.delete(sigId); return; }
             setShowDraggableIcon(true); setShowBotPopup(true); triggerIconPulse();
             setPendingSignal(signalTrade);
             setExecutionLogs(prev => [...prev, { id: Date.now()+Math.random(), time: new Date().toLocaleTimeString(), step: `Licence signal ${sigId} received` }]);
             toast({ title: `📡 Signal: ${signalTrade.direction} ${signalTrade.symbol}`, description: `TP: ${signalTrade.tp}  SL: ${signalTrade.sl}  Lot: ${signalTrade.lotSize}` });
             break; // process one at a time
           }
-        } catch(e) { console.error('[SIGNALS] Signal poll error', e); }
+        } catch(e) {
+          console.error('[SIGNALS] Signal poll error', e);
+          if (signalSessionRef.current === session) setScanBanner({phase:'error',subtitle:'Signal check failed. No new trade was placed.'});
+        } finally { session.busy = false; }
       }, [allowedSymbols, toast]);
 
       // Poll ONLY after the user has pressed START, and only with at least one allowed symbol
@@ -5500,7 +5510,7 @@ const HomeView = ({
         setPendingSignal(null);
         if (!botSessionRef.current || !allowedSymbols[signal.symbol]) return;
         // Guard: never run the same signal twice (double effect / re-render / re-poll)
-        const runKey = String(signal.signalId || `${signal.symbol}|${signal.direction}|${signal.tp}|${signal.sl}`);
+        const runKey = `${signal.signalScope || 'local'}:${signal.signalId || `${signal.symbol}|${signal.direction}|${signal.tp}|${signal.sl}`}`;
         if (executingSignalRef.current.has(runKey)) { console.log('[SIGNALS] already executing', runKey); return; }
         executingSignalRef.current.add(runKey);
         setShowDraggableIcon(true);
@@ -5544,7 +5554,7 @@ const HomeView = ({
         if (successCount > 0 && signal.signalId) {
           if (!signal.signalId.startsWith('local-')) await markSignalRead(signal.signalId);
           seenSignalIdsRef.current.add(String(signal.signalId));
-          localStorage.setItem('seenSignalIds', JSON.stringify(Array.from(seenSignalIdsRef.current)));
+          // Licence receipts were persisted before notification/order; never retry them.
         }
         if (signal.signalId) processingSignalIdsRef.current.delete(String(signal.signalId));
         triggerIconPulse();

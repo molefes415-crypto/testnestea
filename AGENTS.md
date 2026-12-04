@@ -36,3 +36,5 @@
 - The Android subscription pop-up calls portal PHP create/status/access endpoints; retain the returned trusted Cloud launch URL because PHP relays checkout creation.
 - Keep the Android Fundamentals handoff isolated from legacy MTAPI files; use ta4j for local indicators and a thin personal-token REST adapter to the existing verified news scheduler, so native clients share scheduling safeguards without embedding secrets.
 - Android navigation owns swipes; disable the legacy appearance gesture to avoid duplicate drawers.
+
+- Share compressed signal receipts across shells to prevent backlog/duplicate orders.
