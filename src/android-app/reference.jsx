@@ -10,6 +10,27 @@ const AndroidReferenceNavigation = ({activeTab,onTabChange,tc,selectedEA,botSett
   const triggerRef=useRef(null);
   const drawerRef=useRef(null);
   const close=()=>{setOpen(false);triggerRef.current?.focus();};
+  useEffect(()=>{
+    let start=null;
+    const begin=e=>{
+      const t=e.touches[0];
+      if(e.touches.length!==1 || !t || e.target.closest?.('input,select,textarea,button,a,[role="slider"]')){start=null;return;}
+      start={x:t.clientX,y:t.clientY};
+    };
+    const end=e=>{
+      const t=e.changedTouches[0],previous=start;start=null;
+      if(!previous || !t)return;
+      const dx=t.clientX-previous.x,dy=t.clientY-previous.y;
+      if(Math.abs(dx)<80 || Math.abs(dx)<Math.abs(dy)*1.5)return;
+      if(!open && dx<0)setOpen(true);
+      else if(open && dx>0)close();
+    };
+    const cancel=()=>{start=null;};
+    window.addEventListener('touchstart',begin,{passive:true});
+    window.addEventListener('touchend',end,{passive:true});
+    window.addEventListener('touchcancel',cancel,{passive:true});
+    return()=>{window.removeEventListener('touchstart',begin);window.removeEventListener('touchend',end);window.removeEventListener('touchcancel',cancel);};
+  },[open]);
   useEffect(()=>{document.documentElement.classList.toggle('ar-hide-hero',hideImage);return()=>document.documentElement.classList.remove('ar-hide-hero');},[hideImage]);
   useEffect(()=>{
     if(!open)return;
@@ -22,7 +43,7 @@ const AndroidReferenceNavigation = ({activeTab,onTabChange,tc,selectedEA,botSett
   const command=callback=>{callback?.();close();};
   const items=[['home','Home',<HomeIcon/>],['metatrader','MetaTrader',<AndroidQuotesIcon/>],['fundamentals','Fundamentals',<span>▦</span>],['performance','Performance',<ChartIcon/>],['settings','Settings',<SettingsIcon/>]];
   return <>
-    <header className="ar-app-toolbar"><AndroidButton buttonRef={triggerRef} aria-label="Open sidebar" aria-expanded={open} aria-controls="android-sidebar" onClick={()=>setOpen(true)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 5h16v14H4zM15 5v14M8 9h3M8 13h3"/></svg></AndroidButton></header>
+    <AndroidButton className="ar-menu-trigger" buttonRef={triggerRef} aria-label="Open sidebar" aria-expanded={open} aria-controls="android-sidebar" onClick={()=>setOpen(true)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 5h16v14H4zM15 5v14M8 9h3M8 13h3"/></svg></AndroidButton>
     {open && <><div className="ar-sidebar-backdrop" onClick={close}/><aside ref={drawerRef} id="android-sidebar" className="ar-sidebar" role="dialog" aria-modal="true" aria-label="App sidebar">
       <div className="ar-sidebar-heading"><div className="ar-sidebar-brand"><span className="ar-sidebar-monogram" aria-hidden="true">TN</span><div><strong>TradeNest EA</strong><small>WORKSPACE</small></div></div><AndroidButton aria-label="Close sidebar" onClick={close}>×</AndroidButton></div>
       {selectedEA && <div className="ar-sidebar-robot"><AndroidLogo src={botSettings.image||selectedEA.mentorLogo}/><span><strong>{botSettings.name||selectedEA.name}</strong><small>{running?'RUNNING':'IDLE'}</small></span></div>}

@@ -28,6 +28,7 @@ export async function androidAppResponse(): Promise<Response> {
     .replace('    const App = ', `${uploadRecovery}\n${presentation.replaceAll("'/tradenest-logo.png'", JSON.stringify(referenceLogo.url))}\n    const App = `)
     .replace("case 'home':", home)
     .replace("case 'settings': return <SettingsView", "case 'settings': return <AndroidReferenceSettings")
+    .replace(/      \/\/ Swipe\r?\n      const touchStartRef = useRef\(null\);[\s\S]*?      \}, \[\]\);/, '      // AndroidReferenceNavigation owns swipe gestures for the right-side menu.')
     .replace('<BottomTabBar activeTab={activeTab} onTabChange={setActiveTab} tc={themeColor}/>', '<AndroidReferenceNavigation activeTab={activeTab} onTabChange={tab=>{setShowChartAnalyzer(false);setActiveTab(tab);}} tc={themeColor} selectedEA={selectedEA} botSettings={botSettings} running={showDraggableIcon} onScanner={handleOpenChartAnalyzer} onAdd={()=>setShowAddRobot(true)} onColorChange={handleColorChange}/>')
     .replace('<h1 style={{fontSize:16,fontWeight:700,letterSpacing:1,color:\'white\'}}>{botName||eaName}</h1>', '')
     .replace('<p style={{fontSize:10,color:\'rgba(255,255,255,0.3)\',marginTop:2,fontFamily:\'Orbitron\',letterSpacing:1}}>{allowedKeys.length} ACTIVE SYMBOL{allowedKeys.length!==1?\'S\':\'\'}</p>', '')

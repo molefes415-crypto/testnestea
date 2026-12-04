@@ -1,5 +1,6 @@
 # TradeNest EA second Android app
 
+- [x] Remove the Android top menu strip and route swipes to the actual right-side navigation; keep a floating bottom-right menu button. Checks at 360px/412px confirm Settings navigation, swipe/Escape closing, focus return and vertical-gesture isolation; ten Android tests pass. Installed-device swipe behavior is not verified here.
 - [x] Fix chart screenshot selection in the Android WebView: corrected the supplied MainActivity so gallery return no longer reloads the page, retained its existing UI/PayFast/picker behavior, and added session-only scanner/image recovery. Seven web tests, three native lifecycle regression tests and phone-sized upload/reload/clear browser checks pass.
 - [ ] Compile and verify the corrected WebView APK on an installed Android phone — requires the complete Android Studio project and a physical/emulated device; only MainActivity and the manifest were supplied here.
 - [x] Redesign the Android sidebar as a right-side neon workspace with angular branding, numbered navigation and compact action tiles; 360px, 390px and desktop alignment, Settings/Home/Add New EA and Escape/focus checks pass. Trading unchanged; live scanner not tested.
