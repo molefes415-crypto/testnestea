@@ -5671,7 +5671,22 @@ const HomeView = ({
       );
     };
 
-    ReactDOM.createRoot(document.getElementById('root')).render(<ToastProvider><App/></ToastProvider>);
+    class TnCrashGuard extends React.Component {
+      constructor(p){ super(p); this.state={ error:null }; }
+      static getDerivedStateFromError(error){ return { error }; }
+      componentDidCatch(error, info){ try { console.error('TradeNest screen error', error, info && info.componentStack); sessionStorage.setItem('tn_last_crash', String(error && (error.stack||error.message) || error).slice(0,1200)); } catch(_) {} }
+      render(){
+        if (!this.state.error) return this.props.children;
+        const msg = String(this.state.error && (this.state.error.message||this.state.error)).slice(0,300);
+        return <div role="alert" style={{position:'fixed',top:0,left:0,right:0,bottom:0,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:14,padding:24,background:'#050505',color:'#fff',textAlign:'center',fontFamily:'system-ui,sans-serif',zIndex:99999}}>
+          <strong style={{fontSize:18,color:'#ff2d55',letterSpacing:2}}>SCREEN ERROR</strong>
+          <p style={{fontSize:13,opacity:.75,maxWidth:320}}>Your robots and settings are safe. Tap Reload to continue. If this repeats, screenshot this message for support.</p>
+          <code style={{fontSize:11,opacity:.6,maxWidth:320,wordBreak:'break-word'}}>{msg}</code>
+          <button onClick={()=>{ try{ window.location.reload(); }catch(_){} }} style={{padding:'14px 34px',borderRadius:999,border:'1px solid #ff2d55',background:'#ff2d55',color:'#fff',fontWeight:800,letterSpacing:2}}>RELOAD</button>
+        </div>;
+      }
+    }
+    ReactDOM.createRoot(document.getElementById('root')).render(<TnCrashGuard><ToastProvider><App/></ToastProvider></TnCrashGuard>);
   </script>
 </body>
 </html>
