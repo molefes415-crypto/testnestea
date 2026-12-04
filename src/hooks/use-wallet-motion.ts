@@ -14,6 +14,13 @@ export function useWalletMotion(selection: string, visible: boolean) {
   useLayoutEffect(() => {
     const container = root.current;
     if (!container) return;
+    if (!visible) {
+      container.querySelectorAll<HTMLElement>("[data-wallet-id]").forEach(card => {
+        card.style.transform = "none";
+        card.style.opacity = "1";
+      });
+      return;
+    }
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const cards = Array.from(container.querySelectorAll<HTMLElement>(".mt5-wallet-scroll [data-wallet-id]"));
     const scroll = container.querySelector<HTMLElement>(".mt5-wallet-scroll");

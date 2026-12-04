@@ -1,5 +1,7 @@
 # TradeNest EA second Android app
 
+- [x] Match shared Android/iOS MetaTrader cards to the video wallet stack and add Android-only read-only open trades in transaction-history rows; 37 regression tests and three phone sizes verify expansion, account selection, Android sidebar handoff and read-back with zero trading writes. Broker readings use fixtures; installed Android/iOS and live broker verification require a personal session/device.
+
 - [x] Fit Android Card Interfaces 1–3 to the viewport without page scrolling, preserve full robot images, and restore only Circle Interface 4; keep trading handlers unchanged.
 
 - [x] Remove the Android top menu strip and route swipes to the actual right-side navigation; keep a floating bottom-right menu button. Checks at 360px/412px confirm Settings navigation, swipe/Escape closing, focus return and vertical-gesture isolation; ten Android tests pass. Installed-device swipe behavior is not verified here.

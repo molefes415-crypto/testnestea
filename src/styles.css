@@ -315,6 +315,63 @@
 .mt5-wallet-card-collapsed .mt5-wallet-card-actions > span { display: none; }
 .mt5-wallet-card-collapsed .mt5-wallet-card-actions { position: absolute; top: 22px; right: 8px; padding: 0; }
 .mt5-wallet-card .mt5-account-select:focus-visible { outline: 2px solid var(--primary); outline-offset: -4px; }
+
+/* Broker wallet: a full selected face and a compact, expandable card fan. */
+.mt5-accounts {
+  --wallet-card-surface: #161719;
+  --wallet-card-edge: #414449;
+  --wallet-text: #f1f2f3;
+  --wallet-muted: #a0a5ac;
+  --wallet-shadow: 0 8px 22px #00000080;
+  --wallet-sheen: linear-gradient(125deg, #ffffff0d, transparent 42%, #ffffff06);
+  --wallet-primary: var(--mt5-theme-accent, #f04452);
+  --wallet-profit: #50d18c;
+  --wallet-loss: #ff6675;
+}
+.mt5-wallet-card { border-radius: 18px; background: var(--wallet-sheen), var(--wallet-card-surface); border-color: var(--wallet-card-edge); box-shadow: var(--wallet-shadow); color: var(--wallet-text); }
+.mt5-wallet-card-active { border-color: var(--wallet-primary); }
+.mt5-bank-card.mt5-wallet-card { padding:16px 18px 8px; }
+.mt5-wallet-card .mt5-debit-face { min-height:0; }
+.mt5-wallet-card-active .mt5-debit-face { min-height:180px; }
+.mt5-wallet-card .mt5-debit-connection { position:absolute; right:0; top:49px; }
+.mt5-wallet-card .mt5-debit-metrics { margin-top:30px; }
+.mt5-wallet-card .mt5-debit-footer { margin-top:14px; }
+.mt5-wallet-card .mt5-debit-type { font-size:18px; }
+.mt5-wallet-card::after { opacity: .3; }
+.mt5-wallet-card .mt5-debit-face::before { opacity: .45; }
+.mt5-wallet-card .mt5-debit-login { color: var(--wallet-text); text-shadow: none; }
+.mt5-wallet-card .mt5-debit-broker { text-shadow: none; }
+.mt5-wallet-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; padding:0 4px; }
+.mt5-wallet-heading h2 { font-size:13px; color:var(--wallet-muted); }
+.mt5-wallet-stack { padding:4px 2px 18px; }
+.mt5-wallet-folded .mt5-wallet-card { position:relative; top:auto; }
+.mt5-wallet-folded .mt5-wallet-card + .mt5-wallet-card { margin-top:-30px; }
+.mt5-wallet-folded .mt5-account-select { height:88px; min-height:88px; padding:14px 18px; }
+.mt5-wallet-folded .mt5-debit-face { min-height:0; }
+.mt5-wallet-folded .mt5-debit-login { font-size:18px; }
+.mt5-wallet-folded .mt5-debit-broker { font-size:11px; }
+.mt5-wallet-folded .mt5-debit-header img { width:58px; height:34px; }
+.mt5-wallet-folded .mt5-debit-metrics, .mt5-wallet-folded .mt5-debit-footer, .mt5-wallet-folded .mt5-debit-connection { display:none; }
+.mt5-wallet-folded .mt5-wallet-card-actions { display:none; }
+.mt5-wallet-expanded .mt5-wallet-card + .mt5-wallet-card { margin-top:14px; }
+.mt5-wallet-expanded .mt5-wallet-card { position:relative; top:auto; }
+.mt5-open-trades { margin-top:28px; color:var(--wallet-text); }
+.mt5-transactions-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.mt5-transactions-heading h2 { display:flex; align-items:center; gap:8px; font-size:16px; font-weight:600; }
+.mt5-transactions-heading svg { width:18px; height:18px; color:var(--wallet-primary); }
+.mt5-transactions-heading>span, .mt5-floating-total>span { font-size:11px; color:var(--wallet-muted); }
+.mt5-floating-total { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:16px; border-bottom:1px solid var(--wallet-card-edge); }
+.mt5-floating-total strong, .mt5-transaction-amount strong { font-variant-numeric:tabular-nums; }
+.mt5-transaction { display:grid; grid-template-columns:minmax(0,1fr) minmax(70px,auto); align-items:center; gap:14px; padding:16px 0; border-bottom:1px solid var(--wallet-card-edge); }
+.mt5-transaction h3 { font-size:14px; font-weight:600; overflow-wrap:anywhere; }
+.mt5-transaction h3 span { font-size:10px; margin-left:5px; }
+.mt5-transaction p, .mt5-transaction-amount span { font-size:11px; color:var(--wallet-muted); overflow-wrap:anywhere; margin-top:5px; }
+.mt5-transaction-amount { display:flex; flex-direction:column; align-items:flex-end; text-align:right; }
+.mt5-transaction-amount strong { font-size:16px; overflow-wrap:anywhere; }
+.mt5-trade-profit { color:var(--wallet-profit); }
+.mt5-trade-loss { color:var(--wallet-loss); }
+.mt5-trades-note { margin-top:14px; font-size:11px; color:var(--wallet-muted); }
+
 .fundamentals-page { --background:var(--scanner-background); --foreground:var(--scanner-foreground); --card:var(--scanner-surface); --border:var(--scanner-border); --primary:var(--scanner-accent); --muted-foreground:var(--scanner-muted); background: var(--background); font-family: Roboto, Arial, sans-serif; }
 .fundamentals-page>div { max-width:680px; padding-top:22px; }
 .news-tabs { display:flex;padding:5px;border:1px solid var(--primary);border-radius:999px;margin-bottom:24px; }

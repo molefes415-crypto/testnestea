@@ -23,6 +23,7 @@ export async function androidAppResponse(): Promise<Response> {
               <section className="ar-scanner-section"><h3>TRADING MODE</h3><div className="scanner-pills">{[{id:'scalp',label:'SCALPING'},{id:'day',label:'DAY TRADE'},{id:'swing',label:'SWING TRADE'}].map(s=><AndroidButton key={s.id} className={tradeStyle===s.id?'selected':''} aria-pressed={tradeStyle===s.id} onClick={()=>setTradeStyle(s.id)}>{s.label}</AndroidButton>)}</div></section>
               <AndroidButton className="ar-upload-bottom" onClick={()=>galleryRef.current?.click()}>↥ &nbsp; UPLOAD CHART SCREENSHOT</AndroidButton>`;
   const html = source
+    .replace("src={performance ? '/performance' : '/mt5'}", "src={performance ? '/performance' : '/mt5?android=1'}")
     .replace('<html lang="en">', '<html lang="en" class="android-reference-tokens">')
     .replace('</head>', `<meta name="description" content="TradeNest EA Android workspace with neon robot interfaces, Neural Scanner and account management."><meta property="og:title" content="TradeNest EA Android"><meta property="og:description" content="TradeNest EA Android workspace with neon robot interfaces, Neural Scanner and account management."><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><style>${withLegacyColorFallbacks(tokens, css)}</style></head>`)
     .replace('    const App = ', `${uploadRecovery}\n${presentation.replaceAll("'/tradenest-logo.png'", JSON.stringify(referenceLogo.url))}\n    const App = `)

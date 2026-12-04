@@ -27,6 +27,6 @@ describe('Android app page on tradenestea.app', () => {
 
   it('uses the shared MT5 account screen so reconnection matches the website', async () => {
     const html = await body();
-    expect(html).toContain("src={performance ? '/performance' : '/mt5'}");
+    expect(html).toContain("src={performance ? '/performance' : '/mt5?android=1'}");
   });
 });

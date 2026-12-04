@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Eye, EyeOff, LockKeyhole, Plus, RefreshCw, ShieldCheck, Unlink, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeft, ChevronDown, Eye, EyeOff, LockKeyhole, Plus, RefreshCw, ShieldCheck, Unlink, Wifi, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useWalletMotion } from "@/hooks/use-wallet-motion";
@@ -15,6 +15,7 @@ import razorMarketsLogo from "@/assets/brokers/razor-markets.png.asset.json";
 import accuMarketsLogo from "@/assets/brokers/accumarkets.png.asset.json";
 import { BROKER_SERVERS } from "@/lib/mt5-broker-servers";
 import derivLogo from "@/assets/brokers/deriv.png.asset.json";
+import { MT5OpenTrades } from "@/components/mt5-open-trades";
 
 const mt5Logo = { url: mt5LogoUrl };
 
@@ -72,7 +73,7 @@ export function MT5Background() {
   return <div ref={ref} className="mt5-background" aria-hidden="true">{video && <video src={video} autoPlay loop muted playsInline />}</div>;
 }
 
-export function MT5Connection() {
+export function MT5Connection({ android = false }: { android?: boolean }) {
   const service = useMemo(() => createMT5Service(), []);
   const [account, setAccount] = useState<MT5Account | null>(null);
   const [token, setToken] = useState("");
@@ -91,7 +92,8 @@ export function MT5Connection() {
   const [notice, setNotice] = useState("");
   const [view, setView] = useState<"accounts" | "login">("accounts");
   const [details, setDetails] = useState<Record<string, MT5Account>>({});
-  const wallet = useWalletMotion(token, view === "accounts");
+  const [walletExpanded, setWalletExpanded] = useState(false);
+  const wallet = useWalletMotion(token, view === "accounts" && walletExpanded);
 
   function persist(list: SavedMT5Account[]) {
     setSaved(list);
@@ -237,6 +239,7 @@ export function MT5Connection() {
       if (info.login !== a.login) throw new Error("Gateway returned a different account.");
       setStatus(s => ({ ...s, [a.token]: "verified" }));
       activate(a.token, info);
+      setWalletExpanded(false);
       setNotice(`Switched to ${info.server} · ${info.login}`);
     } catch (error) {
       connectionFailed(a.token, error);
@@ -309,9 +312,9 @@ export function MT5Connection() {
           <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-primary">Main account</span><span className="flex items-center gap-1">{status[token] === "disconnected" && <Button variant="ghost" size="sm" disabled={Boolean(busy)} aria-label={`Reconnect ${account.login}`} onClick={() => { const entry = saved.find(a => a.token === token); if (entry) beginReconnect(entry); }}><RefreshCw className="size-4" />Reconnect</Button>}<Button variant="ghost" size="sm" disabled={Boolean(busy)} aria-label={`Unlink ${account.login}`} onClick={() => { const entry = saved.find(a => a.token === token); if (entry) void unlink(entry); }}><Unlink className="size-4" />Unlink</Button></span></div>
         </section>}
         <section className="mt5-wallet-chooser" aria-label="Saved accounts">
-          <h2 className="mb-3 px-2 text-sm text-muted-foreground">Other accounts</h2>
+          <div className="mt5-wallet-heading"><h2>Other accounts</h2>{otherAccounts.length > 0 && <Button variant="ghost" size="sm" aria-expanded={walletExpanded} aria-controls="mt5-saved-wallet" onClick={() => setWalletExpanded(v => !v)}>{walletExpanded ? "Stack cards" : "View cards"}<ChevronDown className={walletExpanded ? "rotate-180" : ""}/></Button>}</div>
           <div className="mt5-wallet-scroll" role="region" aria-label="Choose saved account" tabIndex={0}>
-          <ul className="mt5-wallet-stack">{otherAccounts.map(a => {
+          <ul id="mt5-saved-wallet" className={`mt5-wallet-stack ${walletExpanded ? "mt5-wallet-expanded" : "mt5-wallet-folded"}`}>{otherAccounts.map(a => {
             const info = details[a.token];
             const s = status[a.token] ?? "checking";
             return <li key={a.token} data-wallet-id={`${a.server}:${a.login}`} className="mt5-account-block mt5-saved-bank-card mt5-wallet-card">
@@ -326,6 +329,7 @@ export function MT5Connection() {
           </div>
           {!account && saved.length === 0 && <section className="mt5-account-block py-6 text-center" aria-label="Connection status"><img src={mt5Logo.url} alt="MetaTrader 5" className="mx-auto size-12 object-contain" /><h2 className="mt-3 text-lg font-semibold">MT5 Disconnected</h2><p className="mt-2 text-sm text-muted-foreground">No saved accounts</p></section>}
         </section>
+        {android && account && token && status[token] === "verified" && <MT5OpenTrades key={token} token={token} currency={account.currency} />}
       </div>
     </main>
   );
