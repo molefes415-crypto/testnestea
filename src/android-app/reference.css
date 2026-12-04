@@ -152,6 +152,44 @@ html.android-reference-tokens .scanner-analyze { order:10;background:var(--andro
 @media(max-width:400px) { .ar-settings { padding-left:18px;padding-right:18px; }.ar-divided-footer { padding-top:18px; }.ar-divided-footer h1 { margin-bottom:18px;font-size:21px; }.ar-divided-footer .ar-brand { margin-top:16px; }.ar-unified-frame h1 { font-size:25px; }.ar-portrait-frame h1 { font-size:29px; } }
 @media(prefers-reduced-motion:reduce) { .ar-home *,.ar-settings * { animation:none!important;scroll-behavior:auto!important; } }
 
+/* Viewport-owned Home: only robot selectors scroll, never the interface. */
+html.ar-home-active,html.ar-home-active body { overflow:hidden;overscroll-behavior:none; }
+.ar-home { position:fixed;inset:0;margin:auto;width:100%;max-width:550px;height:100vh;height:100dvh;min-height:0;box-sizing:border-box;padding:max(12px,env(safe-area-inset-top)) 12px max(58px,calc(env(safe-area-inset-bottom) + 48px));display:flex;flex-direction:column;gap:12px;overflow:hidden;overscroll-behavior:none; }
+.ar-home>* { min-width:0;min-height:0;flex-shrink:0; }
+.ar-home h1 { position:static;width:100%;margin:0;padding:10px 12px;font-size:25px;line-height:1.15; }
+.ar-home .ar-brand { position:static;width:100%;margin:0;line-height:14px; }
+.ar-home .ar-logo img { position:static;width:100%;height:100%;margin:0;object-fit:contain; }
+.ar-landscape-frame { flex:1;aspect-ratio:auto;min-height:0; }
+.ar-home .ar-engine-tools { margin:0 24px; }
+.ar-home .ar-engine { height:54px;flex-shrink:0; }
+.ar-portrait-frame { flex:1;height:auto;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto; }
+.ar-portrait-frame .ar-logo { height:100%;min-height:0; }
+.ar-portrait-frame h1 { padding:18px 12px; }
+.ar-home .ar-actions-separate { margin:0;height:104px;flex-shrink:0; }
+.ar-unified-frame { flex:1;height:auto;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto 104px 28px; }
+.ar-unified-frame>.ar-logo { height:100%;min-height:0; }
+.ar-unified-frame h1 { padding:14px 12px; }
+.ar-home .ar-actions-integrated { position:static;width:100%;height:104px; }
+.ar-home .ar-home-secondary { margin:0;max-height:86px;overflow-y:auto;overscroll-behavior:contain;flex-shrink:1;display:grid;gap:8px; }
+.ar-home .ar-robot-item { min-height:70px;padding:8px 12px; }
+.ar-home-circle { gap:10px; }
+.ar-home-circle .ar-circle-logo { flex:1;width:min(235px,75%);max-height:235px;min-height:0;aspect-ratio:1;margin:0 auto;border-width:7px;box-sizing:border-box; }
+.ar-home-circle .ar-circle-logo img { width:70%;height:70%;margin:15%;object-fit:contain; }
+.ar-home-circle .ar-divider { margin:0 22px;height:16px; }
+.ar-home-circle .ar-actions-circle { margin:0 24px;height:104px; }
+.ar-home-circle .ar-home-secondary { max-height:156px;flex-shrink:1; }
+.ar-home .ar-empty { flex:1;display:flex;flex-direction:column;justify-content:center;padding:0;gap:20px; }
+.ar-home .ar-empty>.ar-logo { flex:1;max-height:300px;min-height:0;height:auto; }
+@media(max-height:700px) {
+  .ar-home { gap:8px; }
+  .ar-home h1 { font-size:21px;padding:8px; }
+  .ar-home .ar-actions-separate,.ar-home .ar-actions-integrated,.ar-home .ar-actions-circle { height:88px; }
+  .ar-unified-frame { grid-template-rows:minmax(0,1fr) auto 88px 22px; }
+  .ar-home .ar-trade-action .ar-action-icon { width:60px;height:60px; }
+  .ar-home .ar-actions small { margin-top:6px; }
+  .ar-home-circle .ar-home-secondary { max-height:76px; }
+}
+
 /* ===== Android welcome: TradeNest red neon-glass ===== */
 .ar-welcome { background:radial-gradient(ellipse 120% 80% at 50% 8%, #2a0505 0%, #120202 38%, #060000 72%, #000 100%)!important; }
 .ar-welcome::before { content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 60% 34% at 50% 26%, rgba(255,32,32,0.20), transparent 70%), repeating-linear-gradient(180deg, rgba(255,255,255,0.022) 0 1px, transparent 1px 4px); }

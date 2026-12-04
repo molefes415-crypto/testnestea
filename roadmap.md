@@ -1,6 +1,6 @@
 # TradeNest EA second Android app
 
-- [x] Remove Circle and Interface 4 from Android; keep Card Interfaces 1–3 and render removed saved choices as Card Interface 1 without changing trading handlers.
+- [x] Fit Android Card Interfaces 1–3 to the viewport without page scrolling, preserve full robot images, and restore only Circle Interface 4; keep trading handlers unchanged.
 
 - [x] Remove the Android top menu strip and route swipes to the actual right-side navigation; keep a floating bottom-right menu button. Checks at 360px/412px confirm Settings navigation, swipe/Escape closing, focus return and vertical-gesture isolation; ten Android tests pass. Installed-device swipe behavior is not verified here.
 - [x] Fix chart screenshot selection in the Android WebView: corrected the supplied MainActivity so gallery return no longer reloads the page, retained its existing UI/PayFast/picker behavior, and added session-only scanner/image recovery. Seven web tests, three native lifecycle regression tests and phone-sized upload/reload/clear browser checks pass.
