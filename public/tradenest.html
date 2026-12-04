@@ -4832,7 +4832,7 @@ const HomeView = ({
 
       useEffect(()=>{localStorage.setItem('interfaceMode',interfaceMode);},[interfaceMode]);
 
-      useEffect(()=>{localStorage.setItem('savedEAs',JSON.stringify(eas));},[eas]);
+      useEffect(()=>{try{localStorage.setItem('savedEAs',JSON.stringify(eas.map(e=>({...e,signals:{}}))));}catch(err){console.warn('[savedEAs] save failed',err);}},[eas]);
       useEffect(()=>{if(eas.length>0&&!selectedEA)setSelectedEA(eas[0]);},[eas,selectedEA]);
 
       // === License auto-refresh + expiry gate ===
@@ -4963,7 +4963,7 @@ const HomeView = ({
         };
         const mentor = licenseData?.mentor || {};
         const symbols = licenseSymbolsFrom(licenseData);
-        const signals = licenseData?.signals || {};
+        const signals = {}; // never store the licence's unread signal backlog: it can be many MB and overflow phone storage
         const mentorLogo = freshAssetUrl(firstFilled(mentor.profile_pic, mentor.logo, mentor.avatar, mentor.image), stamp);
         const ea = {
           id: Date.now().toString(),
