@@ -68,7 +68,7 @@ const AndroidReferenceHome = ({eas,selectedEA,setSelectedEA,onAddEA,onRemoveEA,o
     document.documentElement.classList.toggle('ar-home-active',!quotesEA);
     return()=>document.documentElement.classList.remove('ar-home-active');
   },[quotesEA]);
-  const name = (botSettings.name || selectedEA?.name || 'TRADENEST EA').toUpperCase();
+  const name = String(botSettings.name || selectedEA?.name || 'TRADENEST EA').toUpperCase();
   const image = botSettings.image || selectedEA?.mentorLogo || null;
   const trade = () => selectedEA && onStartTrading(selectedEA);
   const quotes = () => selectedEA && setQuotesEA(selectedEA);
