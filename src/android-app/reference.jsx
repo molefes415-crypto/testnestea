@@ -63,7 +63,7 @@ const AndroidActions = ({layout, running, onQuotes, onTrade, onRemove}) => <div 
 const AndroidReferenceHome = ({eas,selectedEA,setSelectedEA,onAddEA,onRemoveEA,onStartTrading,showDraggableIcon,botSettings,themeColor,interfaceMode,onOpenChartAnalyzer,allowedSymbols,onAllowedChange}) => {
   const [quotesEA,setQuotesEA] = useState(null);
   const [addOpen,setAddOpen] = useState(false);
-  const mode = ['still_pane','sicario_nova','specter_x','neuro_scalper'].includes(interfaceMode) ? interfaceMode : 'circle';
+  const mode = ['still_pane','specter_x','sicario_nova'].includes(interfaceMode) ? interfaceMode : 'still_pane';
   const name = (botSettings.name || selectedEA?.name || 'TRADENEST EA').toUpperCase();
   const image = botSettings.image || selectedEA?.mentorLogo || null;
   const trade = () => selectedEA && onStartTrading(selectedEA);
@@ -85,25 +85,17 @@ const AndroidReferenceHome = ({eas,selectedEA,setSelectedEA,onAddEA,onRemoveEA,o
         {actions('separate')}<p className="ar-brand">TradeNest EA</p>
       </> : mode==='sicario_nova' ? <div className="ar-unified-frame">
         <AndroidLogo src={image}/><h1>{name}</h1>{actions('integrated')}<p className="ar-brand">TradeNest EA</p>
-      </div> : mode==='neuro_scalper' ? <div className="ar-divided-frame">
-        <AndroidLogo src={image}/><div className="ar-divided-footer"><h1>{name}</h1>{actions('divided')}<p className="ar-brand">TradeNest EA</p></div>
-      </div> : <>
-        <AndroidLogo src={image} className="ar-circle-logo"/><h1>{name}</h1>
-        <div className="ar-divider">{running?'MONITORING SIGNALS':'ROBOT READY'}</div>
-        {actions('circle')}<p className="ar-brand">TradeNest EA</p>
-        <div className="ar-divider ar-robot-divider">CONNECTED ROBOT</div>
-        <div className="ar-robot-list">{eas.map(ea=><AndroidButton key={ea.id} className="ar-robot-item" onClick={()=>setSelectedEA(ea)}><AndroidLogo src={ea.mentorLogo||image}/><span><strong>{ea.name}</strong><small>{running && selectedEA?.id===ea.id ? <><i/> ONLINE</> : 'READY'}</small></span><b>›</b></AndroidButton>)}</div>
-      </>}
+      </div> : null}
     </> : <div className="ar-empty"><AndroidLogo/><h1>TRADENEST EA</h1><AndroidButton className="ar-engine" onClick={()=>setAddOpen(true)}><PlusIcon/> ADD ROBOT</AndroidButton></div>}
-    {mode!=='circle' && eas.length>1 && <div className="ar-home-secondary">{eas.map(ea=><AndroidButton key={ea.id} className="ar-robot-item" onClick={()=>setSelectedEA(ea)}><AndroidLogo src={ea.mentorLogo||image}/><strong>{ea.name}</strong><b>›</b></AndroidButton>)}</div>}
+    {eas.length>1 && <div className="ar-home-secondary">{eas.map(ea=><AndroidButton key={ea.id} className="ar-robot-item" onClick={()=>setSelectedEA(ea)}><AndroidLogo src={ea.mentorLogo||image}/><strong>{ea.name}</strong><b>›</b></AndroidButton>)}</div>}
     <LicenseKeyModal isOpen={addOpen} onClose={()=>setAddOpen(false)} onSuccess={onAddEA} tc={themeColor}/>
   </main>;
 };
 
 const AndroidReferenceSettings = ({themeColor,onColorChange,themeName,botSettings,interfaceMode,onInterfaceModeChange,background,onBackgroundChange,onCustomBgImage,onCustomBgVideo,autoScanEnabled,onAutoScanChange,onOpenChartAnalyzer,allowedSymbols}) => {
-  const cardModes=['still_pane','specter_x','sicario_nova','neuro_scalper'];
-  const circleModes=['normal','square','glass','universe'];
-  const [expanded,setExpanded]=useState(cardModes.includes(interfaceMode)?'card':'circle');
+  const cardModes=['still_pane','specter_x','sicario_nova'];
+  const selectedMode=cardModes.includes(interfaceMode)?interfaceMode:'still_pane';
+  const [expanded,setExpanded]=useState('card');
   const [themeIndex,setThemeIndex]=useState(0);
   const [brightness,setBrightness]=useState(100);
   const uploadRef=useRef(null);
@@ -116,9 +108,9 @@ const AndroidReferenceSettings = ({themeColor,onColorChange,themeName,botSetting
   return <main className="ar-settings" style={{'--android-accent':themeColor?.accent || 'var(--android-default-accent)'}}>
     <h1>Settings</h1>
     <section><h2>INTERFACE</h2><div className="ar-settings-panel ar-interface-panel">
-      {[['circle','CIRCLE',circleModes],['card','CARD',cardModes]].map(([id,label,modes])=><div key={id} className="ar-interface-group">
-        <AndroidButton className={`ar-group-trigger ${expanded===id?'is-open':''} ${id==='circle'?'ar-circle-trigger':''}`} aria-expanded={expanded===id} onClick={()=>setExpanded(expanded===id?null:id)}>{label}<span>{expanded===id?'⌃':'⌄'}</span></AndroidButton>
-        {expanded===id && <div className="ar-interface-options">{modes.map((mode,i)=><AndroidButton key={mode} className={interfaceMode===mode?'selected':''} aria-pressed={interfaceMode===mode} onClick={()=>onInterfaceModeChange?.(mode)}>INTERFACE {i+1}</AndroidButton>)}</div>}
+      {[['card','CARD',cardModes]].map(([id,label,modes])=><div key={id} className="ar-interface-group">
+        <AndroidButton className={`ar-group-trigger ${expanded===id?'is-open':''}`} aria-expanded={expanded===id} onClick={()=>setExpanded(expanded===id?null:id)}>{label}<span>{expanded===id?'⌃':'⌄'}</span></AndroidButton>
+        {expanded===id && <div className="ar-interface-options">{modes.map((mode,i)=><AndroidButton key={mode} className={selectedMode===mode?'selected':''} aria-pressed={selectedMode===mode} onClick={()=>onInterfaceModeChange?.(mode)}>INTERFACE {i+1}</AndroidButton>)}</div>}
       </div>)}
     </div></section>
     <section><h2>CUSTOM ACCENT</h2><div className="ar-settings-panel ar-accent-panel"><p>Fine tune your perfect color brightness</p><div className="ar-accent-row"><input aria-label="Accent brightness" type="range" min="15" max="100" value={brightness} onChange={e=>{const value=Number(e.target.value);setBrightness(value);const base=colorMap[themeName]?.accent||colorMap.red.accent;const match=/^#([a-f0-9]{6})$/i.exec(base);if(match){const hex=match[1];const channels=[0,2,4].map(n=>Math.round(parseInt(hex.slice(n,n+2),16)*value/100).toString(16).padStart(2,'0'));onColorChange?.({accent:`#${channels.join('')}`,dark:base,glow:base},themeName||'red');}}}/><AndroidButton aria-label="Choose accent color" onClick={()=>colorRef.current?.click()}><AndroidAccentIcon/></AndroidButton><input ref={colorRef} type="color" aria-label="Custom accent color" value={/^#[a-f0-9]{6}$/i.test(themeColor?.accent||'')?themeColor.accent:colorMap.red.accent} onChange={e=>applyColor(e.target.value)} className="ar-hidden-input"/></div></div></section>
