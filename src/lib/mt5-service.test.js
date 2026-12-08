@@ -140,6 +140,7 @@ test('HTTP 505 preserves the actual detail and safe trace reference', async () =
 
   expect(failure).toBeInstanceOf(MT5GatewayError);
   expect(failure.status).toBe(505);
+  expect(isMT5TemporaryUnavailable(failure)).toBe(false);
   expect(failure.message).toContain('Unsupported gateway protocol.');
   expect(failure.message).toContain('ab12cd34ef56');
   expect(failure.message).not.toContain('saved-token');

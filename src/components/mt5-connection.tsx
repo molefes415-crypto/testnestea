@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronDown, Eye, EyeOff, LockKeyhole, Plus, RefreshCw, Shie
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useWalletMotion } from "@/hooks/use-wallet-motion";
-import { createMT5Service, findSavedMT5Account, isMT5Disconnected, isMT5SessionExpired, matchesMT5Identity } from "@/lib/mt5-service";
+import { createMT5Service, findSavedMT5Account, isMT5Disconnected, isMT5SessionExpired, matchesMT5Identity, MT5GatewayError } from "@/lib/mt5-service";
 import { type MT5Account, readExistingMT5Identity } from "@/lib/mt5-contract";
 import { ACTIVE_KEY, SAVED_KEY, parseSaved, removeSaved, upsertSaved, firstFourLoginDigits, type SavedMT5Account } from "@/lib/mt5-saved-accounts";
 import mt5LogoUrl from "@/assets/mt5-transparent.png";
@@ -36,15 +36,16 @@ function BrokerLogo({ server, large = false }: { server: string; large?: boolean
   return <img src={broker?.logo ?? mt5Logo.url} alt={broker ? `${broker.name} logo` : "MetaTrader 5"} className={large ? "mx-auto h-16 w-24 object-contain" : "mt-1 h-11 w-12 object-contain"} />;
 }
 
-type Status = "checking" | "verified" | "expired" | "unavailable" | "disconnected";
+type Status = "checking" | "verified" | "expired" | "unavailable" | "disconnected" | "diagnostic";
 
 export function AccountCardFace({ login, server, info, status }: { login: number; server: string; info?: MT5Account; status: Status }) {
   const connected = status === "verified" && info?.connected !== false;
+  const connectionLabel = status === "checking" ? "Checking connection" : status === "diagnostic" ? "Gateway error · check reference" : connected ? "Connected" : "Disconnected";
   const demo = /demo/i.test(server);
   const money = (value?: number) => value === undefined || status !== "verified" ? "—" : new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
   return <span className="mt5-debit-face">
     <span className="mt5-debit-header"><span className="min-w-0"><span className="mt5-debit-login" aria-label="Account login first four digits">{firstFourLoginDigits(login)}</span><span className="mt5-debit-broker">{brokerName(server)}</span></span><BrokerLogo server={server} /></span>
-    <span className={`mt5-debit-connection ${status === "checking" ? "" : connected ? "mt5-connected-check" : "mt5-disconnected-check"}`} title={status === "checking" ? "Checking connection" : connected ? "Connected" : "Disconnected"} aria-label={status === "checking" ? "Checking connection" : connected ? "Connected" : "Disconnected"}>{connected ? <Wifi /> : status === "checking" ? <RefreshCw className="animate-spin" /> : <WifiOff />}</span>
+    <span className={`mt5-debit-connection ${status === "checking" ? "" : connected ? "mt5-connected-check" : "mt5-disconnected-check"}`} title={connectionLabel} aria-label={connectionLabel}>{connected ? <Wifi /> : status === "checking" ? <RefreshCw className="animate-spin" /> : <WifiOff />}</span>
     <span className="mt5-debit-metrics">{([ ["Balance", info?.balance], ["Equity", info?.equity], ["Margin", info?.margin] ] as const).map(([label, value]) => <span key={label}><span className="mt5-debit-label">{label}</span><span className="mt5-debit-value">{money(value)}</span><span className="mt5-debit-currency">{status === "verified" ? info?.currency : ""}</span></span>)}</span>
     <span className="mt5-debit-footer"><span className="min-w-0"><span className="mt5-debit-holder">{info?.name || "—"}</span></span><span className={`mt5-debit-type${demo ? " mt5-debit-type-demo" : ""}`}>{demo ? "Demo" : "Live"}</span></span>
   </span>;
@@ -117,7 +118,8 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
   function connectionFailed(t: string, error: unknown) {
     const expired = isMT5SessionExpired(error);
     const disconnected = !expired && isMT5Disconnected(error);
-    setStatus(s => ({ ...s, [t]: expired ? "expired" : disconnected ? "disconnected" : "unavailable" }));
+    const diagnostic = error instanceof MT5GatewayError && error.status === 505;
+    setStatus(s => ({ ...s, [t]: expired ? "expired" : disconnected ? "disconnected" : diagnostic ? "diagnostic" : "unavailable" }));
     if (localStorage.getItem(ACTIVE_KEY) === t) {
       if (expired) clearActive();
       else { setToken(t); localStorage.removeItem("mt_connected_mt5"); }
@@ -336,10 +338,10 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
             const info = details[a.token];
             const s = status[a.token] ?? "checking";
             return <li key={a.token} data-wallet-id={`${a.server}:${a.login}`} className="mt5-account-block mt5-saved-bank-card mt5-wallet-card">
-              <Button variant="ghost" className="mt5-account-select" disabled={Boolean(busy) || s === "checking"} onClick={() => void switchTo(a)} aria-label={`Switch to ${a.login}`}>
+              <Button variant="ghost" className="mt5-account-select" disabled={Boolean(busy) || s === "checking" || s === "diagnostic"} onClick={() => void switchTo(a)} aria-label={`Switch to ${a.login}`}>
                 <AccountCardFace login={a.login} server={a.server} info={info} status={s} />
               </Button>
-              <div className="mt5-wallet-card-actions flex items-center justify-between gap-2 px-4 pb-2"><span className="text-xs text-muted-foreground">{s === "verified" ? "Verified" : s === "expired" ? "Saved token rejected" : s === "disconnected" ? "Reconnect required" : s === "unavailable" ? "Connection unavailable" : "Verifying session"}</span><span className="flex items-center gap-1">{(s === "disconnected" || s === "expired") && <Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => beginReconnect(a)} aria-label={`Reconnect ${a.login}`}><RefreshCw className="size-4" />Reconnect</Button>}{s === "unavailable" && <Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void switchTo(a)} aria-label={`Retry ${a.login}`}><RefreshCw className="size-4" />Retry</Button>}<Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void unlink(a)} title={`Unlink ${a.login}`} aria-label={`Unlink ${a.login}`}><Unlink className="size-4" />Unlink</Button></span></div>
+              <div className="mt5-wallet-card-actions flex items-center justify-between gap-2 px-4 pb-2"><span className="text-xs text-muted-foreground">{s === "verified" ? "Verified" : s === "expired" ? "Saved token rejected" : s === "disconnected" ? "Reconnect required" : s === "unavailable" ? "Connection unavailable" : s === "diagnostic" ? "Gateway error · check reference" : "Verifying session"}</span><span className="flex items-center gap-1">{(s === "disconnected" || s === "expired") && <Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => beginReconnect(a)} aria-label={`Reconnect ${a.login}`}><RefreshCw className="size-4" />Reconnect</Button>}{s === "unavailable" && <Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void switchTo(a)} aria-label={`Retry ${a.login}`}><RefreshCw className="size-4" />Retry</Button>}<Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void unlink(a)} title={`Unlink ${a.login}`} aria-label={`Unlink ${a.login}`}><Unlink className="size-4" />Unlink</Button></span></div>
             </li>;
           })}
           </ul>
