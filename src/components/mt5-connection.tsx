@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronDown, Eye, EyeOff, LockKeyhole, Plus, RefreshCw, Shie
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useWalletMotion } from "@/hooks/use-wallet-motion";
-import { createMT5Service, isMT5Disconnected, isMT5SessionExpired } from "@/lib/mt5-service";
+import { createMT5Service, findSavedMT5Account, isMT5Disconnected, isMT5SessionExpired, matchesMT5Identity } from "@/lib/mt5-service";
 import { type MT5Account, readExistingMT5Identity } from "@/lib/mt5-contract";
 import { ACTIVE_KEY, SAVED_KEY, parseSaved, removeSaved, upsertSaved, firstFourLoginDigits, type SavedMT5Account } from "@/lib/mt5-saved-accounts";
 import mt5LogoUrl from "@/assets/mt5-transparent.png";
@@ -78,6 +78,7 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
   const [account, setAccount] = useState<MT5Account | null>(null);
   const [token, setToken] = useState("");
   const [saved, setSaved] = useState<SavedMT5Account[]>([]);
+  const [savedLoaded, setSavedLoaded] = useState(false);
   const [status, setStatus] = useState<Record<string, Status>>({});
   const [server, setServer] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -144,7 +145,7 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
       try {
         const info = await service.account(token);
         const entry = saved.find(a => a.token === token);
-        if (entry && (info.login !== entry.login || info.server !== entry.server)) throw new Error("Gateway returned a different account.");
+        if (entry && !matchesMT5Identity(info, entry.login, entry.server)) throw new Error("Gateway returned a different login or broker server. The saved account was not changed.");
         if (!cancelled && localStorage.getItem(ACTIVE_KEY) === token) {
           activate(token, info);
           setStatus(s => ({ ...s, [token]: "verified" }));
@@ -165,6 +166,7 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
     let list = parseSaved(localStorage.getItem(SAVED_KEY));
     const active = localStorage.getItem(ACTIVE_KEY);
     setSaved(list);
+    setSavedLoaded(true);
     setStatus(Object.fromEntries(list.map(a => [a.token, "checking" as Status])));
     if (active && !list.some(a => a.token === active)) {
       service.account(active).then(info => {
@@ -177,7 +179,7 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
     list.forEach(a => {
       service.account(a.token)
         .then(info => {
-          if (info.login !== a.login) throw new Error("mismatch");
+        if (!matchesMT5Identity(info, a.login, a.server)) throw new Error("Gateway returned a different login or broker server. The saved account was not changed.");
           setStatus(s => ({ ...s, [a.token]: "verified" }));
           setDetails(d => ({ ...d, [a.token]: info }));
           if (a.token === active) activate(a.token, info);
@@ -191,16 +193,37 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
   async function connect(event: FormEvent) {
     event.preventDefault();
     if (loading) return;
+    if (!savedLoaded) { setMessage("Checking saved accounts. Try again in a moment."); return; }
     if (!server) { setMessage("Choose your broker server first."); return; }
     setLoading(true);
     setMessage("");
     setNotice("");
     const existingToken = reconnectToken;
     try {
-      let sessionToken = existingToken;
+      const login = Number(accountNumber);
+      const savedMatch = existingToken
+        ? saved.find(a => a.token === existingToken && matchesMT5Identity(a, login, server))
+        : findSavedMT5Account(saved, login, server);
+      if (existingToken && !savedMatch) {
+        throw new Error("The saved recovery session does not match this login and broker server. No account was linked or changed.");
+      }
+
+      let sessionToken = existingToken || savedMatch?.token || "";
+      let usedReconnect = false;
       if (existingToken) {
         // Reconnect only the existing token's terminal. Never link, delete or replace the account.
         await service.reconnect(existingToken, password);
+        usedReconnect = true;
+      } else if (savedMatch) {
+        // An exact login + server match is an existing account, not a new registration.
+        setReconnectToken(savedMatch.token);
+        try {
+          await service.account(savedMatch.token);
+        } catch (error) {
+          if (!isMT5Disconnected(error)) throw error;
+          await service.reconnect(savedMatch.token, password);
+          usedReconnect = true;
+        }
       } else {
         const identity = readExistingMT5Identity(localStorage.getItem("userProfile"));
         if (!identity) {
@@ -212,12 +235,11 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
         sessionToken = result.token;
       }
       const info = await service.account(sessionToken);
-      if (info.login !== Number(accountNumber) || info.server.toLowerCase() !== server.toLowerCase()) throw new Error("Gateway returned a different account. Connection not confirmed.");
-      const old = saved.find(a => a.login === info.login && a.server.toLowerCase() === info.server.toLowerCase());
+      if (!matchesMT5Identity(info, login, server)) throw new Error("Gateway returned a different login or broker server. Connection not confirmed; no saved account was changed.");
       persist(upsertSaved(saved, { token: sessionToken, login: info.login, server: info.server, currency: info.currency }));
-      setStatus(s => { const n = { ...s, [sessionToken]: "verified" as Status }; if (old && old.token !== sessionToken) delete n[old.token]; return n; });
+      setStatus(s => ({ ...s, [sessionToken]: "verified" as Status }));
       activate(sessionToken, info);
-      setNotice(`${existingToken ? "Reconnected" : "Login verified"} · ${info.server} · ${info.login}`);
+      setNotice(`${usedReconnect ? "Reconnected" : savedMatch ? "Saved account restored" : "Login verified"} · ${info.server} · ${info.login}`);
       setReconnectToken("");
       setServer("");
       setAccountNumber("");
@@ -236,23 +258,19 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
     setNotice("");
     try {
       const info = await service.account(a.token);
-      if (info.login !== a.login) throw new Error("Gateway returned a different account.");
+      if (!matchesMT5Identity(info, a.login, a.server)) throw new Error("Gateway returned a different login or broker server. The saved account was not changed.");
       setStatus(s => ({ ...s, [a.token]: "verified" }));
       activate(a.token, info);
       setWalletExpanded(false);
       setNotice(`Switched to ${info.server} · ${info.login}`);
     } catch (error) {
       connectionFailed(a.token, error);
-      if (isMT5Disconnected(error)) {
+      if (isMT5Disconnected(error) || isMT5SessionExpired(error)) {
         beginReconnect(a);
+        setMessage(error instanceof Error ? error.message : "The saved account needs reconnection.");
         return;
       }
-      if (!isMT5SessionExpired(error)) return;
-      setReconnectToken("");
-      setServer(a.server);
-      setAccountNumber(String(a.login));
-      setView("login");
-      setMessage(error instanceof Error ? error.message : `Session for ${a.login} could not be verified. Enter its trading password to log in again.`);
+      return;
     } finally {
       setBusy("");
     }
@@ -294,7 +312,7 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
             await Promise.all(saved.map(async a => {
               try {
                 const info = await service.account(a.token);
-                if (info.login !== a.login) throw new Error("Account mismatch");
+                if (!matchesMT5Identity(info, a.login, a.server)) throw new Error("Account login or broker server mismatch");
                 setDetails(d => ({ ...d, [a.token]: info }));
                 setStatus(s => ({ ...s, [a.token]: "verified" }));
                 if (a.token === token) activate(a.token, info);
@@ -304,12 +322,12 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
             }));
             setBusy("");
           }}><RefreshCw className={busy === "refresh" ? "animate-spin" : ""} /></Button>
-          <Button variant="ghost" size="icon" aria-label="Add MT5 account" title="Add MT5 account" onClick={() => { setReconnectToken(""); setMessage(""); setNotice(""); setView("login"); }}><Plus className="size-7" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Add MT5 account" title="Add MT5 account" disabled={!savedLoaded} onClick={() => { setReconnectToken(""); setMessage(""); setNotice(""); setView("login"); }}><Plus className="size-7" /></Button>
         </header>
         {accountAlerts}
         {account && <section key={`${account.server}:${account.login}`} data-wallet-id={`${account.server}:${account.login}`} className="mt5-account-block mt5-bank-card mt5-wallet-card mt5-wallet-card-active" aria-label="Active account">
           <AccountCardFace login={account.login} server={account.server} info={account} status={status[token] ?? "checking"} />
-          <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-primary">Main account</span><span className="flex items-center gap-1">{status[token] === "disconnected" && <Button variant="ghost" size="sm" disabled={Boolean(busy)} aria-label={`Reconnect ${account.login}`} onClick={() => { const entry = saved.find(a => a.token === token); if (entry) beginReconnect(entry); }}><RefreshCw className="size-4" />Reconnect</Button>}<Button variant="ghost" size="sm" disabled={Boolean(busy)} aria-label={`Unlink ${account.login}`} onClick={() => { const entry = saved.find(a => a.token === token); if (entry) void unlink(entry); }}><Unlink className="size-4" />Unlink</Button></span></div>
+          <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-primary">Main account</span><span className="flex items-center gap-1">{(status[token] === "disconnected" || status[token] === "expired") && <Button variant="ghost" size="sm" disabled={Boolean(busy)} aria-label={`Reconnect ${account.login}`} onClick={() => { const entry = saved.find(a => a.token === token); if (entry) beginReconnect(entry); }}><RefreshCw className="size-4" />Reconnect</Button>}{status[token] === "unavailable" && <Button variant="ghost" size="sm" disabled={Boolean(busy)} aria-label={`Retry ${account.login}`} onClick={() => { const entry = saved.find(a => a.token === token); if (entry) void switchTo(entry); }}><RefreshCw className="size-4" />Retry</Button>}<Button variant="ghost" size="sm" disabled={Boolean(busy)} aria-label={`Unlink ${account.login}`} onClick={() => { const entry = saved.find(a => a.token === token); if (entry) void unlink(entry); }}><Unlink className="size-4" />Unlink</Button></span></div>
         </section>}
         <section className="mt5-wallet-chooser" aria-label="Saved accounts">
           <div className="mt5-wallet-heading"><h2>Other accounts</h2>{otherAccounts.length > 0 && <Button variant="ghost" size="sm" aria-expanded={walletExpanded} aria-controls="mt5-saved-wallet" onClick={() => setWalletExpanded(v => !v)}>{walletExpanded ? "Stack cards" : "View cards"}<ChevronDown className={walletExpanded ? "rotate-180" : ""}/></Button>}</div>
@@ -321,7 +339,7 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
               <Button variant="ghost" className="mt5-account-select" disabled={Boolean(busy) || s === "checking"} onClick={() => void switchTo(a)} aria-label={`Switch to ${a.login}`}>
                 <AccountCardFace login={a.login} server={a.server} info={info} status={s} />
               </Button>
-              <div className="mt5-wallet-card-actions flex items-center justify-between gap-2 px-4 pb-2"><span className="text-xs text-muted-foreground">{s === "verified" ? "Verified" : s === "expired" ? "Log in again" : s === "disconnected" ? "Reconnect required" : s === "unavailable" ? "Connection unavailable" : "Verifying session"}</span><span className="flex items-center gap-1">{s === "disconnected" && <Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => beginReconnect(a)} aria-label={`Reconnect ${a.login}`}><RefreshCw className="size-4" />Reconnect</Button>}<Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void unlink(a)} title={`Unlink ${a.login}`} aria-label={`Unlink ${a.login}`}><Unlink className="size-4" />Unlink</Button></span></div>
+              <div className="mt5-wallet-card-actions flex items-center justify-between gap-2 px-4 pb-2"><span className="text-xs text-muted-foreground">{s === "verified" ? "Verified" : s === "expired" ? "Saved token rejected" : s === "disconnected" ? "Reconnect required" : s === "unavailable" ? "Connection unavailable" : "Verifying session"}</span><span className="flex items-center gap-1">{(s === "disconnected" || s === "expired") && <Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => beginReconnect(a)} aria-label={`Reconnect ${a.login}`}><RefreshCw className="size-4" />Reconnect</Button>}{s === "unavailable" && <Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void switchTo(a)} aria-label={`Retry ${a.login}`}><RefreshCw className="size-4" />Retry</Button>}<Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={() => void unlink(a)} title={`Unlink ${a.login}`} aria-label={`Unlink ${a.login}`}><Unlink className="size-4" />Unlink</Button></span></div>
             </li>;
           })}
           </ul>

@@ -20,8 +20,10 @@
 
 # MT5 gateway connection
 
+- [x] Fix existing-account relinking safely: match login + server, recover with the saved token and `/reconnect`, remove PHP duplicate deletion/re-registration, and add credential-free 505 trace diagnostics. Thirty-five tests and simulated mobile recovery/retry/invalid-token flows pass; no customer records or tokens were changed.
+
 - [x] Restore disconnected saved MT5 accounts through POST `?a=reconnect` with the existing personal token and JSON password, never `link`; shared `/mt5` screen covers both the main app and `/android`. Thirty connection/sharing tests, PHP syntax and phone-sized end-to-end reconnect flows pass with zero link calls and unchanged tokens.
-- [ ] Deploy `hosting/mt5/mt5_gateways.php` to `admin/api/` and verify a real disconnected broker session — requires PHP hosting access and the client's MT5 session; no live reconnect was attempted here.
+- [ ] Deploy `hosting/mt5/mt5_gateways.php` to `admin/api/`, verify a real disconnected broker session, and trace a live 505 — requires PHP hosting access, the client's MT5 session, and confirmation of the correct gateway instance because the reported 145/0 count differed from the reachable 21/21 health result; no live reconnect was attempted here.
 
 - [x] Correct Android subscription pop-up, full page and payment helper creation/status/access addresses to the existing portal PHP APIs; retain trusted Cloud checkout launch and optional cancellation. Deliver updated pop-up; installed-device checkout still requires Android project and a payment.
 

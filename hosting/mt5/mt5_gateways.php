@@ -38,6 +38,7 @@ if ($origin && origin_allowed($origin)) {
 }
 header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, X-MT5-Token');
+header('Access-Control-Expose-Headers: X-MT5-Proxy-Request-ID');
 header('Content-Type: application/json');
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') { http_response_code(204); exit; }
 
@@ -50,39 +51,50 @@ function out($data, int $status = 200): void {
 
 /** Call the gateway. Returns [httpStatus, body]. */
 function gw(string $method, string $path, array $headers = [], ?string $body = null, int $timeout = 60): array {
-    $ch = curl_init(rtrim(GATEWAY_URL, '/') . $path);
+    $upstreamUrl = rtrim(GATEWAY_URL, '/') . $path;
+    $upstreamHeaders = [];
+    $ch = curl_init($upstreamUrl);
     curl_setopt_array($ch, [
         CURLOPT_CUSTOMREQUEST  => $method,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_HTTPHEADER     => $headers,
+        CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$upstreamHeaders): int {
+            $length = strlen($line);
+            if (preg_match('/^(server|via|cf-ray|x-request-id|request-id):\s*(.{1,256})$/i', trim($line), $match)) {
+                $value = preg_replace('/[^A-Za-z0-9 .,:_\/-]/', '', trim($match[2]));
+                if ($value !== '') $upstreamHeaders[strtolower($match[1])] = $value;
+            }
+            return $length;
+        },
     ]);
     if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
     $resp = curl_exec($ch);
     $st = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err = curl_error($ch);
+    $info = curl_getinfo($ch);
+    if ($st === 505) {
+        $requestId = bin2hex(random_bytes(8));
+        header('X-MT5-Proxy-Request-ID: ' . $requestId);
+        $portalTrace = (string) ($_SERVER['HTTP_CF_RAY'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9-]{1,128}$/', $portalTrace)) $portalTrace = '';
+        $traceHeaders = array_intersect_key($upstreamHeaders, array_flip(['server', 'via', 'cf-ray', 'x-request-id', 'request-id']));
+        error_log('[mt5-proxy] upstream HTTP 505 ' . json_encode([
+            'request_id' => $requestId,
+            'portal_cf_ray' => $portalTrace,
+            'method' => $method,
+            'upstream_host' => (string) parse_url($upstreamUrl, PHP_URL_HOST),
+            'upstream_path' => (string) parse_url($upstreamUrl, PHP_URL_PATH),
+            'status' => $st,
+            'remote_ip' => (string) ($info['primary_ip'] ?? ''),
+            'http_version' => (int) ($info['http_version'] ?? 0),
+            'response_trace_headers' => $traceHeaders,
+        ], JSON_UNESCAPED_SLASHES));
+    }
     curl_close($ch);
     if ($resp === false || $st === 0) return [502, json_encode(['detail' => 'Trading server unreachable. Try again shortly.'])];
     return [$st, $resp];
-}
-
-/** Independent broker login check (proof the caller knows the trading password). Session is closed straight after. */
-function broker_password_ok(int $login, string $password, string $server): bool {
-    $url = 'https://mt5.mtapi.io/ConnectEx?' . http_build_query(['user' => $login, 'password' => $password, 'server' => $server]);
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 10]);
-    $resp = curl_exec($ch);
-    $st = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-    if ($st !== 200 || !is_string($resp)) return false;
-    $id = trim($resp, " \t\n\r\"");
-    if ($id === '' || $id[0] === '{' || !preg_match('/^[A-Za-z0-9-]{8,}$/', $id)) return false;
-    $dc = curl_init('https://mt5.mtapi.io/Disconnect?' . http_build_query(['id' => $id]));
-    curl_setopt_array($dc, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
-    curl_exec($dc);
-    curl_close($dc);
-    return true;
 }
 
 $action = $_GET['a'] ?? '';
@@ -122,21 +134,12 @@ if ($action === 'link' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
     [$st, $raw] = gw('POST', '/admin/accounts', $adminHdr, $payload, 220);
 
-    // Re-link of an already-linked account. The email label is NOT proof of ownership;
-    // only a broker-verified trading password is. Verify it first, then replace the old terminal.
+    // A duplicate is a recovery case, never permission to replace a saved account.
     if ($st === 409) {
-        if (!broker_password_ok($login, $password, $server)) {
-            out(['detail' => 'This MT5 account is already linked. Enter its correct trading password to log in again.'], 401);
-        }
-        [$ls, $lraw] = gw('GET', '/admin/accounts', $adminHdr, null, 20);
-        $existing = null;
-        foreach ((array) json_decode($lraw, true) as $a) {
-            if ((int) ($a['login'] ?? 0) === $login && strcasecmp((string) ($a['server'] ?? ''), $server) === 0) { $existing = $a; break; }
-        }
-        if ($existing && !empty($existing['account_id'])) {
-            gw('DELETE', '/admin/accounts/' . rawurlencode((string) $existing['account_id']), $adminHdr, null, 30);
-        }
-        [$st, $raw] = gw('POST', '/admin/accounts', $adminHdr, $payload, 220);
+        out([
+            'code' => 'ACCOUNT_ALREADY_REGISTERED',
+            'detail' => 'This MT5 account is already registered. Restore the saved account or use reconnect with its existing client token. No account, owner or token was changed.',
+        ], 409);
     }
     out($raw, $st);   // success => { account_id, token, account }
 }

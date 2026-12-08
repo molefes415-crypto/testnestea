@@ -1,11 +1,40 @@
 import { MT5_GATEWAY_BASE, preserveOrderStops, validateConnection, type MT5Account, type MT5AppIdentity, type MT5ConnectionInput } from "./mt5-contract";
 
+export class MT5GatewayError extends Error {
+  readonly status: number;
+  readonly code: string | null;
+  readonly requestId: string | null;
+
+  constructor(status: number, message: string, code: string | null = null, requestId: string | null = null) {
+    super(message);
+    this.name = "MT5GatewayError";
+    this.status = status;
+    this.code = code;
+    this.requestId = requestId;
+  }
+}
+
 export function isMT5SessionExpired(error: unknown) {
+  if (error instanceof MT5GatewayError) return error.status === 401 || error.status === 403;
   return error instanceof Error && /MT5 gateway \((401|403)\)|different account|mismatch/i.test(error.message);
 }
 
 export function isMT5Disconnected(error: unknown) {
+  if (error instanceof MT5GatewayError && (error.status === 409 || error.code === "ACCOUNT_ALREADY_REGISTERED")) return true;
   return error instanceof Error && /MT5 gateway \(409\)|MT5 account is disconnected|worker is offline|manual reconnect/i.test(error.message);
+}
+
+export function isMT5TemporaryUnavailable(error: unknown) {
+  if (error instanceof MT5GatewayError) return error.status === 503;
+  return error instanceof Error && /MT5 gateway \(503\)/.test(error.message);
+}
+
+export function matchesMT5Identity(account: { login: number; server: string }, login: number, server: string) {
+  return account.login === login && account.server.trim().toLowerCase() === server.trim().toLowerCase();
+}
+
+export function findSavedMT5Account<T extends { login: number; server: string }>(accounts: readonly T[], login: number, server: string) {
+  return accounts.find(account => matchesMT5Identity(account, login, server));
 }
 
 export function createMT5Service(request: typeof fetch = fetch, options: { retryReadFailures?: boolean } = {}) {
@@ -50,17 +79,24 @@ export function createMT5Service(request: typeof fetch = fetch, options: { retry
       if (typeof window === "undefined") throw new Error("The robot server could not reach the MT5 gateway. Your app connection may still work; server trading was not confirmed. Try again shortly.");
       throw new Error("Cannot reach the MT5 gateway. Check your internet connection; the gateway must also allow this app's website address in mt5_config.php allowed_origins.");
     }
-    const data = await response.json().catch(() => null);
+    const rawResponse = await response.text().catch(() => "");
+    let data: any = null;
+    try { data = rawResponse ? JSON.parse(rawResponse) : null; } catch { /* Error pages are not exposed as account data. */ }
     if (!response.ok) {
       const detail = data?.detail;
       const message = typeof detail === "string" ? detail : typeof detail?.comment === "string" ? detail.comment : `Gateway request failed (${response.status}).`;
       // Preserve broker detail without reflecting credentials into the UI.
       const safeMessage = [token, typeof body === "object" && body !== null && "password" in body ? String(body.password) : undefined].reduce<string>((text, secret) => secret ? text.split(secret).join("[redacted]") : text, message);
+      const code = typeof data?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(data.code) ? data.code : null;
+      const requestId = response.headers.get("X-MT5-Proxy-Request-ID");
       if (response.status === 404) {
-        if (action === "proxy" && await gatewayOnline()) throw new Error(`MT5 gateway (404): The gateway is online, but this saved session or requested account endpoint is unavailable. Refresh accounts; if it persists, link the account again with its trading password.`);
+        if (action === "proxy" && await gatewayOnline()) throw new MT5GatewayError(404, "MT5 gateway (404): The gateway is online, but this saved session or account endpoint is unavailable. Retry the existing account recovery; do not link a replacement.");
         throw new Error("MT5 gateway (404): The gateway URL is unavailable. Check the PHP gateway hosting.");
       }
-      throw new Error(`MT5 gateway (${response.status}): ${safeMessage}`);
+      const diagnostic = response.status === 505
+        ? requestId ? ` Diagnostic reference: ${requestId}.` : " Save the time of this error so the hosting team can trace the upstream response."
+        : "";
+      throw new MT5GatewayError(response.status, `MT5 gateway (${response.status})${code ? ` ${code}` : ""}: ${safeMessage}${diagnostic}`, code, requestId);
     }
     if (data === null) throw new Error("Gateway returned an invalid response.");
     return data;
@@ -79,7 +115,7 @@ export function createMT5Service(request: typeof fetch = fetch, options: { retry
       return data as { account_id: string; token: string; account: MT5Account };
     },
     async reconnect(token: string, password: string) {
-      if (!token) throw new Error("Your saved MT5 session is missing. Link the account again.");
+      if (!token) throw new Error("Your saved MT5 session is missing. No replacement account was created; restore the original saved session or contact support.");
       if (!password || password.length > 256) throw new Error("Enter your MT5 trading password.");
       return call("reconnect", undefined, token, "POST", { password });
     },
