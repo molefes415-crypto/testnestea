@@ -2,7 +2,7 @@
 // Silent MT5 session issue during the existing licence login.
 // One permanent client_uuid per verified email; each licence links to exactly one client.
 // A licence links only after a one-time email code proves the customer owns that email.
-// Device ID is never used.
+// Device ID is recorded for audit only, never used for identity.
 require_once __DIR__ . '/common.php';
 mt5_method('POST');
 
@@ -40,12 +40,13 @@ try {
     $action = (string)($in['action'] ?? '');
     $lic = licence_row($db, trim((string)($in['licenceKey'] ?? '')));
     $licenceId = (int)$lic['id'];
+    $deviceId = mt5_device_id($in);
 
     if ($action === 'session') {
         $uuid = linked_uuid($db, $licenceId);
         if ($uuid === null) mt5_json(409, ['success'=>false,'code'=>'EMAIL_VERIFICATION_REQUIRED',
             'message'=>'Confirm your email once to link this licence.']);
-        mt5_json(200, ['success'=>true,'session'=>mt5_issue_session($db, $uuid, $licenceId)]);
+        mt5_json(200, ['success'=>true,'session'=>mt5_issue_session($db, $uuid, $licenceId, $deviceId)]);
     }
 
     $email = strtolower(trim((string)($in['email'] ?? '')));
@@ -117,7 +118,7 @@ try {
             $stmt->execute();
             $stmt->close();
         }
-        $session = mt5_issue_session($db, $uuid, $licenceId);
+        $session = mt5_issue_session($db, $uuid, $licenceId, $deviceId);
         $db->commit();
         mt5_json(200, ['success'=>true,'session'=>$session]);
     }

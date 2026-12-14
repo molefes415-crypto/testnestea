@@ -182,12 +182,27 @@ function mt5_client_uuid(): string {
     return (string)$row['client_uuid'];
 }
 
-function mt5_issue_session(mysqli $db, string $uuid, int $licenceId): array {
+// Device ID: tracking and audit only. Never identity, ownership, licence locking or revocation.
+function mt5_device_id(array $in): ?string {
+    $d = trim((string)($in['deviceId'] ?? $in['device_id'] ?? ''));
+    return ($d !== '' && strlen($d) <= 128 && preg_match('/^[A-Za-z0-9._:-]+$/', $d)) ? $d : null;
+}
+
+function mt5_issue_session(mysqli $db, string $uuid, int $licenceId, ?string $deviceId = null): array {
     $token = bin2hex(random_bytes(32));
     $hash = hash('sha256', $token);
-    $stmt = $db->prepare("INSERT INTO mt5_sessions (client_uuid,session_hash,licence_id,expires_at)
-        VALUES (?,?,?,DATE_ADD(NOW(), INTERVAL 12 HOUR))");
-    $stmt->bind_param('ssi', $uuid, $hash, $licenceId);
+    $stmt = $db->prepare("SELECT 1 FROM mt5_login_audit WHERE client_uuid=? AND device_id<=>? LIMIT 1");
+    $stmt->bind_param('ss', $uuid, $deviceId);
+    $stmt->execute();
+    $newDevice = $stmt->get_result()->fetch_assoc() ? 0 : 1;
+    $stmt->close();
+    $stmt = $db->prepare("INSERT INTO mt5_login_audit (client_uuid,licence_id,device_id,new_device) VALUES (?,?,?,?)");
+    $stmt->bind_param('sisi', $uuid, $licenceId, $deviceId, $newDevice);
+    $stmt->execute();
+    $stmt->close();
+    $stmt = $db->prepare("INSERT INTO mt5_sessions (client_uuid,session_hash,licence_id,device_id,expires_at)
+        VALUES (?,?,?,?,DATE_ADD(NOW(), INTERVAL 12 HOUR))");
+    $stmt->bind_param('ssis', $uuid, $hash, $licenceId, $deviceId);
     $stmt->execute();
     $stmt->close();
     return ['token' => $token, 'expiresInSeconds' => 43200];
