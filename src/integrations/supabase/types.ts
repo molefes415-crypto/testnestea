@@ -24,6 +24,7 @@ export type Database = {
           status: string
           symbol: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           detail?: Json | null
@@ -63,10 +64,11 @@ export type Database = {
           news_enabled: boolean
           owner_key: string
           running: boolean
-          symbols: Json
+          symbols: NonNullable<Json>
           token_cipher: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_login: number
           account_server: string
@@ -77,7 +79,7 @@ export type Database = {
           news_enabled?: boolean
           owner_key: string
           running?: boolean
-          symbols?: Json
+          symbols?: NonNullable<Json>
           token_cipher?: string | null
           updated_at?: string
         }
@@ -91,7 +93,7 @@ export type Database = {
           news_enabled?: boolean
           owner_key?: string
           running?: boolean
-          symbols?: Json
+          symbols?: NonNullable<Json>
           token_cipher?: string | null
           updated_at?: string
         }
@@ -102,15 +104,16 @@ export type Database = {
           job_id: string
           ordinal: number
           result: Json | null
-          signal: Json
+          signal: NonNullable<Json>
           status: string
           symbol: string
         }
+        ComputedFields: never
         Insert: {
           job_id: string
           ordinal: number
           result?: Json | null
-          signal: Json
+          signal: NonNullable<Json>
           status: string
           symbol: string
         }
@@ -118,7 +121,7 @@ export type Database = {
           job_id?: string
           ordinal?: number
           result?: Json | null
-          signal?: Json
+          signal?: NonNullable<Json>
           status?: string
           symbol?: string
         }
@@ -138,7 +141,7 @@ export type Database = {
           account_server: string
           created_at: string
           detail: string | null
-          event_data: Json
+          event_data: NonNullable<Json>
           event_id: string
           execute_at: string
           id: string
@@ -150,12 +153,13 @@ export type Database = {
           token_cipher: string | null
           trades: number
         }
+        ComputedFields: never
         Insert: {
           account_login: number
           account_server: string
           created_at?: string
           detail?: string | null
-          event_data: Json
+          event_data: NonNullable<Json>
           event_id: string
           execute_at: string
           id?: string
@@ -172,7 +176,7 @@ export type Database = {
           account_server?: string
           created_at?: string
           detail?: string | null
-          event_data?: Json
+          event_data?: NonNullable<Json>
           event_id?: string
           execute_at?: string
           id?: string
@@ -188,17 +192,18 @@ export type Database = {
       }
       news_calendar_cache: {
         Row: {
-          events: Json
+          events: NonNullable<Json>
           fetched_at: string
           id: number
         }
+        ComputedFields: never
         Insert: {
-          events: Json
+          events: NonNullable<Json>
           fetched_at?: string
           id: number
         }
         Update: {
-          events?: Json
+          events?: NonNullable<Json>
           fetched_at?: string
           id?: number
         }
@@ -220,6 +225,7 @@ export type Database = {
           user_ref: string
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
