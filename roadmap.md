@@ -20,6 +20,8 @@
 
 # MT5 gateway connection
 
+- [ ] Migrate all MT5 consumers to `/admin/api/mt5/` without UI/login/account changes — blocked on new PHP endpoint/session-auth source and verified account-selection/trade contracts. Live health responds; account/positions/history/symbols/quote require an MT5 session. OPTIONS checks for account/connect/trade return 405 without CORS headers for `https://tradnestea.app`, so host preflight support must be corrected before browser rollout. Do not switch existing customer tokens speculatively.
+
 - [x] Fix existing-account relinking safely: match login + server, recover with the saved token and `/reconnect`, remove PHP duplicate deletion/re-registration, and add credential-free 505 trace diagnostics. Thirty-five tests and simulated mobile recovery/retry/invalid-token flows pass; no customer records or tokens were changed.
 
 - [x] Restore disconnected saved MT5 accounts through POST `?a=reconnect` with the existing personal token and JSON password, never `link`; shared `/mt5` screen covers both the main app and `/android`. Thirty connection/sharing tests, PHP syntax and phone-sized end-to-end reconnect flows pass with zero link calls and unchanged tokens.
