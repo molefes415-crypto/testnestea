@@ -38,4 +38,3 @@
 - Android navigation owns swipes; disable the legacy appearance gesture to avoid duplicate drawers.
 
 - Share signal receipts to block backlog/replays.
-- The new MT5 PHP API (hosting/mt5-api) identifies customers by a one-time email code linking each licence to one permanent client_uuid; sessions are tied to an active licence, accounts are selected per request via X-MT5-Account, and trading stays disabled until live read tests pass.
