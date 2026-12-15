@@ -185,7 +185,7 @@ function mt5_client_uuid(): string {
 // Device ID: tracking and audit only. Never identity, ownership, licence locking or revocation.
 function mt5_device_id(array $in): ?string {
     $d = trim((string)($in['deviceId'] ?? $in['device_id'] ?? ''));
-    return ($d !== '' && strlen($d) <= 128 && preg_match('/^[A-Za-z0-9._:-]+$/', $d)) ? $d : null;
+    return ($d !== '' && strlen($d) <= 255 && preg_match('/^[A-Za-z0-9._:-]+$/', $d)) ? $d : null;
 }
 
 function mt5_issue_session(mysqli $db, string $uuid, int $licenceId, ?string $deviceId = null): array {

@@ -1,8 +1,7 @@
--- Run once on the portal MySQL database. Additive only: no rows deleted, no tokens changed.
--- 1) Check first: must return no rows before step 6.
---    SELECT broker_login, broker_server, COUNT(*) FROM mt5_accounts GROUP BY 1,2 HAVING COUNT(*) > 1;
-
--- mt5_clients already exists (client_uuid UNIQUE, email UNIQUE): not created or altered here.
+-- MT5 customer identity migration. Additive and safe to run more than once.
+-- Never deletes rows, never changes gateway_account_id or gateway_token_enc.
+-- Uses information_schema checks so it works on MySQL and MariaDB.
+-- mt5_clients already exists (client_uuid UNIQUE, email UNIQUE): not created or altered.
 
 CREATE TABLE IF NOT EXISTS mt5_licence_links (
   licence_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
@@ -23,24 +22,31 @@ CREATE TABLE IF NOT EXISTS mt5_email_codes (
   KEY idx_codes_licence (licence_id, email, id)
 ) ENGINE=InnoDB;
 
--- 4) Sessions remember which licence issued them, so revoking a licence ends them.
-ALTER TABLE mt5_sessions ADD COLUMN licence_id BIGINT UNSIGNED NULL,
-  ADD COLUMN device_id VARCHAR(128) NULL;
-
--- Device audit (tracking only, never ownership).
+-- Device audit: tracking only, never ownership.
 CREATE TABLE IF NOT EXISTS mt5_login_audit (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   client_uuid CHAR(36) NOT NULL,
   licence_id BIGINT UNSIGNED NOT NULL,
-  device_id VARCHAR(128) NULL,
+  device_id VARCHAR(255) NULL,
   new_device TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_audit_client (client_uuid, device_id)
 ) ENGINE=InnoDB;
 
--- 5) Check (read-only): accounts whose client_uuid has no mt5_clients row cannot use connect.php
---    until reconciled. Must return 0 rows; no automatic insert is done.
---    SELECT DISTINCT a.client_uuid FROM mt5_accounts a LEFT JOIN mt5_clients c ON c.client_uuid=a.client_uuid WHERE c.client_uuid IS NULL;
+-- mt5_sessions.licence_id (only if missing)
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
+  AND TABLE_NAME='mt5_sessions' AND COLUMN_NAME='licence_id')=0,
+  'ALTER TABLE mt5_sessions ADD COLUMN licence_id BIGINT UNSIGNED NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
--- 6) Prevent the same MT5 account being linked twice.
-ALTER TABLE mt5_accounts ADD UNIQUE KEY uq_mt5_login_server (broker_login, broker_server);
+-- mt5_sessions.device_id (only if missing; same size as licence_keys.device_id)
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
+  AND TABLE_NAME='mt5_sessions' AND COLUMN_NAME='device_id')=0,
+  'ALTER TABLE mt5_sessions ADD COLUMN device_id VARCHAR(255) NULL', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- One MT5 login+server may be linked once in the whole system (only if missing).
+SET @s = IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE()
+  AND TABLE_NAME='mt5_accounts' AND INDEX_NAME='uq_mt5_login_server')=0,
+  'ALTER TABLE mt5_accounts ADD UNIQUE KEY uq_mt5_login_server (broker_login, broker_server)', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
