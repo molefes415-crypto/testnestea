@@ -291,6 +291,7 @@
     </div>
   </div>
 
+  <script src="/mt5-api.js"></script>
   <script src="/mt5-live-scanner.js"></script>
   <script src="/indicator-runtime.js"></script>
   <script src="/technical-indicators.js"></script>
@@ -5359,7 +5360,7 @@ const HomeView = ({
             setScanBanner({ phase:'ready', symbol:base, signal:data, subtitle:data.reason || `${data.strategy} · ${data.direction}` });
             reversalGuard.observe(base, data.symbol === base ? data.direction : 'NEUTRAL');
             if (data.symbol === base && (data.direction === 'BUY' || data.direction === 'SELL')) {
-              const r = await fetch(`https://tradenestea.com/admin/api/mt5_gateways.php?a=proxy&p=positions`, { headers: {'X-MT5-Token':scannerAccount}, credentials:'omit' });
+              const r = await window.TNMT5.fetch(scannerAccount, 'positions');
               const positions = await r.json();
               if (!r.ok || !current()) return false;
               const list = Array.isArray(positions) ? positions : positions.positions;
@@ -5371,7 +5372,7 @@ const HomeView = ({
                   if (!window.TNLocalRobot.ownsPosition(p.comment, botSettings?.name) || !Number.isSafeInteger(p.ticket) || !(['buy','sell','0','1'].includes(side))) continue;
                   const positionSide = (side === 'buy' || side === '0') ? 'BUY' : 'SELL';
                   if (!reversalGuard.canClose(p, positionSide, data.direction) || !current()) continue;
-                  const closed = await fetch('https://tradenestea.com/admin/api/mt5_gateways.php?a=proxy&p=close', { method:'POST', credentials:'omit', headers:{'Content-Type':'application/json','X-MT5-Token':scannerAccount}, body:JSON.stringify({ticket:p.ticket}) });
+                  const closed = await window.TNMT5.fetch(scannerAccount, 'close', { method:'POST', body:JSON.stringify({ticket:p.ticket}) });
                   if (!closed.ok) throw new Error('Broker did not confirm swing close.');
                 }
                 return false;
@@ -5502,10 +5503,7 @@ const HomeView = ({
         if (expectedToken && (token !== expectedToken || botSessionRef.current !== token)) return fail('Robot stopped or MT5 account changed.');
         const side = String(direction||'').toUpperCase().includes('SELL') ? 'sell' : 'buy';
         const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; };
-        const gw = (p, method='GET', body) => fetch(`https://tradenestea.com/admin/api/mt5_gateways.php?a=proxy&p=${encodeURIComponent(p)}`, {
-          method, credentials:'omit', headers:{Accept:'application/json','X-MT5-Token':token,...(body?{'Content-Type':'application/json'}:{})},
-          body: body ? JSON.stringify(body) : undefined,
-        }).then(async r => { const d = await r.json().catch(()=>null); if (!r.ok) { const det = d?.detail; throw new Error(typeof det==='string'?det:(det?.comment||`Gateway error ${r.status}`)); } return d; });
+        const gw = (p, method='GET', body) => window.TNMT5.fetch(token, p, { method, body: body ? JSON.stringify(body) : undefined }).then(async r => { const d = await r.json().catch(()=>null); if (!r.ok) { const det = d?.detail; throw new Error(typeof det==='string'?det:(det?.comment||`Gateway error ${r.status}`)); } return d; });
         try {
           const sym = String(symbol||'').trim();
           const q = await gw(`quote/${sym}`);

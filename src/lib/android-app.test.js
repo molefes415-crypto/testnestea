@@ -21,7 +21,8 @@ describe('Android app page on tradenestea.app', () => {
 
   it('only asks the phone for the personal-token gateway', async () => {
     const html = await body();
-    expect(html).toContain('admin/api/mt5_gateways.php');
+    expect(html).toContain('/mt5-api.js');
+    expect(html).not.toContain('admin/api/mt5_gateways.php');
     expect(html).not.toContain('mt5_gateway.php');
   });
 

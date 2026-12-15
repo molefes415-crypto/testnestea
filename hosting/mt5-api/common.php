@@ -201,11 +201,11 @@ function mt5_issue_session(mysqli $db, string $uuid, int $licenceId, ?string $de
     $stmt->execute();
     $stmt->close();
     $stmt = $db->prepare("INSERT INTO mt5_sessions (client_uuid,session_hash,licence_id,device_id,expires_at)
-        VALUES (?,?,?,?,DATE_ADD(NOW(), INTERVAL 12 HOUR))");
+        VALUES (?,?,?,?,DATE_ADD(NOW(), INTERVAL 30 DAY))");
     $stmt->bind_param('ssis', $uuid, $hash, $licenceId, $deviceId);
     $stmt->execute();
     $stmt->close();
-    return ['token' => $token, 'expiresInSeconds' => 43200];
+    return ['token' => $token, 'expiresInSeconds' => 2592000];
 }
 
 // Selected account: X-MT5-Account header (gateway account id), always owner-checked.

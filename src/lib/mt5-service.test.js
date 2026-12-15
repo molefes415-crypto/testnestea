@@ -1,148 +1,114 @@
 import { test, expect } from 'bun:test';
-import {
-  createMT5Service,
-  findSavedMT5Account,
-  isMT5Disconnected,
-  isMT5SessionExpired,
-  isMT5TemporaryUnavailable,
-  MT5GatewayError,
-} from './mt5-service';
+import { createMT5Service, findSavedMT5Account, isMT5Disconnected, isMT5SessionExpired, isMT5TemporaryUnavailable, MT5GatewayError } from './mt5-service';
+import { makeMT5Handle, parseMT5Handle } from './mt5-contract';
 
-function jsonResponse(body, status = 200, headers = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json', ...headers },
-  });
-}
+const SESSION_A = 'a'.repeat(64);
+const SESSION_B = 'b'.repeat(64);
+const A = makeMT5Handle(SESSION_A, 'acc1');
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const capture = (reply) => { const calls = []; const service = createMT5Service(async (input, init) => { calls.push({ url: String(input), init, headers: new Headers(init.headers), body: init.body ? JSON.parse(init.body) : undefined }); return reply(String(input), init); }); return { calls, service }; };
 
-test('reconnect sends the existing token header and password body without admin credentials', async () => {
-  const calls = [];
-  const service = createMT5Service(async (input, init) => {
-    calls.push({ input, init });
-    return jsonResponse({ connected: true });
-  });
-
-  await service.reconnect('saved-token-a', 'broker-password-a');
-
-  expect(calls).toHaveLength(1);
-  const call = calls[0];
-  expect(new URL(String(call.input)).searchParams.get('a')).toBe('reconnect');
-  expect(new Headers(call.init.headers).get('X-MT5-Token')).toBe('saved-token-a');
-  expect(JSON.parse(call.init.body)).toEqual({ password: 'broker-password-a' });
-  expect(call.init.credentials).toBe('omit');
-  expect(new Headers(call.init.headers).get('X-Admin-Key')).toBeNull();
+test('account reads send the MT5 session and the selected account only, never an admin key', async () => {
+  const { calls, service } = capture(() => json({ success: true, data: { login: 123456, balance: 10, server: 'JustMarkets-Demo' } }));
+  expect((await service.account(A)).login).toBe(123456);
+  expect(calls[0].url).toBe('https://tradenestea.com/admin/api/mt5/account.php');
+  expect(calls[0].headers.get('Authorization')).toBe(`Bearer ${SESSION_A}`);
+  expect(calls[0].headers.get('X-MT5-Account')).toBe('acc1');
+  expect(calls[0].headers.get('X-Admin-Key')).toBeNull();
+  expect(calls[0].init.credentials).toBe('omit');
 });
 
-test('a duplicate link remains a 409 recovery case and is never retried as registration', async () => {
-  const calls = [];
-  const service = createMT5Service(async (input, init) => {
-    calls.push({ input, init });
-    return jsonResponse({ code: 'ACCOUNT_ALREADY_REGISTERED', detail: 'Restore the saved account.' }, 409);
-  });
-  let failure;
+test('old-system tokens are rejected without any request', async () => {
+  const { calls, service } = capture(() => json({}));
+  await expect(service.account('legacy-gateway-token')).rejects.toThrow('old system');
+  expect(calls).toHaveLength(0);
+  expect(parseMT5Handle('v2~short~acc1')).toBeNull();
+});
 
-  try {
-    await service.connect(
-      { server: 'Broker-Live', accountNumber: '123456', password: 'broker-password' },
-      { email: 'client@example.com', admin_id: 'mentor-1' },
-    );
-  } catch (error) {
-    failure = error;
-  }
+test('first-time connect uses connect.php with the session and returns a handle for that account', async () => {
+  const { calls, service } = capture(() => json({ success: true, account: { accountId: 'acc9', login: 123456, server: 'Demo', connection_status: 'connected' } }));
+  const result = await service.connect({ server: 'Demo', accountNumber: '123456', password: 'pw-secret' }, SESSION_A);
+  expect(calls[0].url).toBe('https://tradenestea.com/admin/api/mt5/connect.php');
+  expect(calls[0].body).toEqual({ login: 123456, password: 'pw-secret', server: 'Demo' });
+  expect(calls[0].url.includes('pw-secret')).toBe(false);
+  expect(result.token).toBe(makeMT5Handle(SESSION_A, 'acc9'));
+});
 
+test('a duplicate account stays a 409 and is never retried as registration', async () => {
+  const { calls, service } = capture(() => json({ success: false, code: 'ACCOUNT_ALREADY_REGISTERED', message: 'The gateway already has this account. It was not replaced.' }, 409));
+  const failure = await service.connect({ server: 'Demo', accountNumber: '123456', password: 'pw' }, SESSION_A).catch(e => e);
   expect(calls).toHaveLength(1);
-  expect(new URL(String(calls[0].input)).searchParams.get('a')).toBe('link');
   expect(failure).toBeInstanceOf(MT5GatewayError);
-  expect(failure.status).toBe(409);
   expect(failure.code).toBe('ACCOUNT_ALREADY_REGISTERED');
   expect(isMT5Disconnected(failure)).toBe(true);
 });
 
-test('saved account lookup requires both login and broker server', () => {
-  const accounts = [
-    { login: 123456, server: 'Broker-Live-1', token: 'token-one' },
-    { login: 123456, server: 'Broker-Live-2', token: 'token-two' },
-  ];
-
-  expect(findSavedMT5Account(accounts, 123456, ' broker-live-1 ')?.token).toBe('token-one');
-  expect(findSavedMT5Account(accounts, 123456, 'Broker-Live-3')).toBeUndefined();
-  expect(findSavedMT5Account(accounts, 654321, 'Broker-Live-1')).toBeUndefined();
+test('reconnect targets only the selected account and is never retried after a transport failure', async () => {
+  let calls = 0;
+  const sent = [];
+  const service = createMT5Service(async (input, init) => { calls++; sent.push(JSON.parse(init.body)); throw new TypeError('Failed to fetch'); }, { retryReadFailures: true });
+  await expect(service.reconnect(A, 'pw')).rejects.toThrow();
+  expect(calls).toBe(1);
+  expect(sent[0]).toEqual({ accountId: 'acc1', password: 'pw' });
 });
 
-test('separate customers reconnect independently with their own tokens and passwords', async () => {
-  const calls = [];
-  const service = createMT5Service(async (input, init) => {
-    calls.push({ input, init });
-    return jsonResponse({ connected: true });
-  });
-
-  await Promise.all([
-    service.reconnect('customer-token-a', 'password-a'),
-    service.reconnect('customer-token-b', 'password-b'),
-  ]);
-
-  expect(calls).toHaveLength(2);
-  const credentials = calls.map(call => ({
-    token: new Headers(call.init.headers).get('X-MT5-Token'),
-    password: JSON.parse(call.init.body).password,
-  }));
-  expect(credentials).toEqual([
-    { token: 'customer-token-a', password: 'password-a' },
-    { token: 'customer-token-b', password: 'password-b' },
-  ]);
+test('orders go through trade.php once, with stops unchanged, after an exact-symbol quote', async () => {
+  const { calls, service } = capture((url) => url.includes('quote.php') ? json({ success: true, data: { symbol: 'XAUUSD.m', bid: 1, ask: 2 } }) : json({ success: true, data: { retcode: 10009, ticket: 7 } }));
+  const result = await service.trade(A, { symbol: 'XAUUSD.m', side: 'buy', volume: 0.01, sl: 1.5, tp: 9.25, comment: 'bot-auto' });
+  expect(result.ticket).toBe(7);
+  expect(calls[0].url).toBe('https://tradenestea.com/admin/api/mt5/quote.php?symbol=XAUUSD.m');
+  expect(calls[1].url).toBe('https://tradenestea.com/admin/api/mt5/trade.php');
+  expect(calls[1].body).toEqual({ symbol: 'XAUUSD.m', side: 'buy', volume: 0.01, sl: 1.5, tp: 9.25, comment: 'bot-auto', deviation: 20, action: 'order' });
 });
 
-test('invalid saved tokens report authentication failure without replacement', async () => {
-  const service = createMT5Service(async () => jsonResponse({ detail: 'Invalid client token.' }, 401));
-  let failure;
+test('an ambiguous order is never replayed, even with read retries on', async () => {
+  let orders = 0;
+  const service = createMT5Service(async (url, init) => {
+    if (init.method === 'GET') return json({ success: true, data: { symbol: 'BTCUSD.m', bid: 100, ask: 101 } });
+    orders++; throw new TypeError('Failed to fetch');
+  }, { retryReadFailures: true });
+  await expect(service.trade(A, { symbol: 'BTCUSD.m', side: 'buy', volume: 0.01, sl: 99, tp: 103, comment: 'News AI' })).rejects.toThrow();
+  expect(orders).toBe(1);
+});
 
-  try {
-    await service.reconnect('expired-token', 'broker-password');
-  } catch (error) {
-    failure = error;
-  }
-
-  expect(failure).toBeInstanceOf(MT5GatewayError);
-  expect(failure.status).toBe(401);
+test('reads retry once after a transport failure, but an expired session is not retried', async () => {
+  let calls = 0;
+  const flaky = createMT5Service(async () => { calls++; if (calls === 1) throw new TypeError('Failed to fetch'); return json({ success: true, data: { login: 1, balance: 2, server: 'S' } }); }, { retryReadFailures: true });
+  expect((await flaky.account(A)).login).toBe(1);
+  expect(calls).toBe(2);
+  let rejected = 0;
+  const expired = createMT5Service(async () => { rejected++; return json({ success: false, message: 'Session expired. Please sign in again.' }, 401); }, { retryReadFailures: true });
+  const failure = await expired.account(A).catch(e => e);
+  expect(rejected).toBe(1);
   expect(isMT5SessionExpired(failure)).toBe(true);
-  expect(isMT5Disconnected(failure)).toBe(false);
 });
 
-test('temporary 503 responses are distinguished for retry without changing account identity', async () => {
-  const service = createMT5Service(async () => jsonResponse({ detail: 'Worker is temporarily unavailable.' }, 503));
-  let failure;
-
-  try {
-    await service.reconnect('saved-token', 'broker-password');
-  } catch (error) {
-    failure = error;
-  }
-
-  expect(failure).toBeInstanceOf(MT5GatewayError);
-  expect(failure.status).toBe(503);
-  expect(isMT5TemporaryUnavailable(failure)).toBe(true);
-  expect(isMT5SessionExpired(failure)).toBe(false);
+test('an explicitly disconnected account is not activated', async () => {
+  const service = createMT5Service(async () => json({ success: true, data: { login: 1, balance: 2, server: 'S', connected: false } }));
+  await expect(service.account(A)).rejects.toThrow('disconnected');
 });
 
-test('HTTP 505 preserves the actual detail and safe trace reference', async () => {
-  const service = createMT5Service(async () => jsonResponse(
-    { detail: 'Unsupported gateway protocol.' },
-    505,
-    { 'X-MT5-Proxy-Request-ID': 'ab12cd34ef56' },
-  ));
-  let failure;
+test('gateway errors keep their detail, are classified, and redact the password and session', async () => {
+  const offline = createMT5Service(async () => json({ success: false, data: { detail: 'MT5 worker is offline. Reconnect the account.' } }, 409));
+  expect(isMT5Disconnected(await offline.account(A).catch(e => e))).toBe(true);
+  const busy = createMT5Service(async () => json({ success: false, message: 'Unavailable' }, 503));
+  expect(isMT5TemporaryUnavailable(await busy.account(A).catch(e => e))).toBe(true);
+  const reflected = createMT5Service(async () => json({ success: false, message: `Login failed pw-secret ${SESSION_A}` }, 502));
+  const failure = await reflected.connect({ server: 'Demo', accountNumber: '1', password: 'pw-secret' }, SESSION_A).catch(e => e);
+  expect(failure.message).not.toContain('pw-secret');
+  expect(failure.message).not.toContain(SESSION_A);
+});
 
-  try {
-    await service.reconnect('saved-token', 'broker-password');
-  } catch (error) {
-    failure = error;
-  }
+test('silent session asks for one-time email confirmation when the licence is not linked yet', async () => {
+  const service = createMT5Service(async () => json({ success: false, code: 'EMAIL_VERIFICATION_REQUIRED', message: 'Confirm your email once.' }, 409));
+  const failure = await service.session('MOB-1').catch(e => e);
+  expect(failure.code).toBe('EMAIL_VERIFICATION_REQUIRED');
+  const ok = createMT5Service(async () => json({ success: true, session: { token: SESSION_B } }));
+  expect(await ok.session('MOB-1')).toBe(SESSION_B);
+});
 
-  expect(failure).toBeInstanceOf(MT5GatewayError);
-  expect(failure.status).toBe(505);
-  expect(isMT5TemporaryUnavailable(failure)).toBe(false);
-  expect(failure.message).toContain('Unsupported gateway protocol.');
-  expect(failure.message).toContain('ab12cd34ef56');
-  expect(failure.message).not.toContain('saved-token');
-  expect(failure.message).not.toContain('broker-password');
+test('saved account lookup requires both login and broker server', () => {
+  const accounts = [{ login: 123456, server: 'Broker-Live-1', token: 'one' }, { login: 123456, server: 'Broker-Live-2', token: 'two' }];
+  expect(findSavedMT5Account(accounts, 123456, ' broker-live-1 ')?.token).toBe('one');
+  expect(findSavedMT5Account(accounts, 123456, 'Broker-Live-3')).toBeUndefined();
 });

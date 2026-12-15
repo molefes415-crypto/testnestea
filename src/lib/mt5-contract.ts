@@ -1,4 +1,12 @@
-export const MT5_GATEWAY_BASE = "https://tradenestea.com/admin/api/mt5_gateways.php";
+export const MT5_API_BASE = "https://tradenestea.com/admin/api/mt5";
+
+// Saved account handle: "v2~<MT5 session token>~<gateway account id>". Mirrors public/mt5-api.js.
+export function parseMT5Handle(handle: string): { session: string; accountId: string } | null {
+  const parts = String(handle || "").split("~");
+  if (parts.length !== 3 || parts[0] !== "v2" || !/^[a-f0-9]{64}$/.test(parts[1]) || !/^[A-Za-z0-9_-]{1,64}$/.test(parts[2])) return null;
+  return { session: parts[1], accountId: parts[2] };
+}
+export const makeMT5Handle = (session: string, accountId: string) => `v2~${session}~${accountId}`;
 
 export type MT5AppIdentity = { email: string; admin_id: string };
 

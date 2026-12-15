@@ -1,5 +1,6 @@
 (function (root) {
-  const BASE = 'https://tradenestea.com/admin/api/mt5_gateways.php';
+  // Reads go through the shared new-API adapter (public/mt5-api.js).
+  const mt5 = () => root.TNMT5 || (typeof require === 'function' ? require('./mt5-api.js') : null);
   function createLiveScanner({ request = fetch, getToken, now = Date.now }) {
     let active = '';
     const samples = new Map();
@@ -14,9 +15,7 @@
       for (let attempt = 0; attempt < 2; attempt++) {
         let response;
         try {
-          response = await request(`${BASE}?a=proxy&p=${encodeURIComponent(path)}`, {
-            headers: { Accept: 'application/json', 'X-MT5-Token': token }, credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(30000),
-          });
+          response = await mt5().fetch(token, path, { signal: AbortSignal.timeout(30000) }, request);
         } catch (error) {
           assertActive(token);
           if (attempt === 1) throw new Error('MT5 connection temporarily unavailable. Your saved account is retained; try the scan again.');

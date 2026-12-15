@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useWalletMotion } from "@/hooks/use-wallet-motion";
 import { createMT5Service, findSavedMT5Account, isMT5Disconnected, isMT5SessionExpired, matchesMT5Identity, MT5GatewayError } from "@/lib/mt5-service";
-import { type MT5Account, readExistingMT5Identity } from "@/lib/mt5-contract";
+import { type MT5Account, parseMT5Handle } from "@/lib/mt5-contract";
+import { readLicenceKeys, resolveMT5Session, savedFromLinked } from "@/lib/mt5-session";
 import { ACTIVE_KEY, SAVED_KEY, parseSaved, removeSaved, upsertSaved, firstFourLoginDigits, type SavedMT5Account } from "@/lib/mt5-saved-accounts";
 import mt5LogoUrl from "@/assets/mt5-transparent.png";
 import justMarketsLogo from "@/assets/brokers/justmarkets-transparent.png";
@@ -95,6 +96,13 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
   const [view, setView] = useState<"accounts" | "login">("accounts");
   const [details, setDetails] = useState<Record<string, MT5Account>>({});
   const [walletExpanded, setWalletExpanded] = useState(false);
+  const [session, setSession] = useState("");
+  const [needsEmail, setNeedsEmail] = useState(false);
+  const [email, setEmail] = useState(() => { try { const p = JSON.parse(localStorage.getItem("userProfile") || "{}"); return typeof p?.email === "string" ? p.email : ""; } catch { return ""; } });
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const licences = () => readLicenceKeys(localStorage.getItem("savedEAs"), localStorage.getItem("mobi_license_key"));
+  const deviceId = () => localStorage.getItem("tn_device_id") || undefined;
   const wallet = useWalletMotion(token, view === "accounts" && walletExpanded);
 
   function persist(list: SavedMT5Account[]) {
@@ -163,34 +171,75 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
     return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener("online", retry); window.removeEventListener("focus", retry); document.removeEventListener("visibilitychange", retry); };
   }, [token, status[token], service, saved]);
 
-  // On open: verify every saved login with the gateway (session still valid?).
-  useEffect(() => {
-    let list = parseSaved(localStorage.getItem(SAVED_KEY));
-    const active = localStorage.getItem(ACTIVE_KEY);
-    setSaved(list);
-    setSavedLoaded(true);
+  function verifyAll(list: SavedMT5Account[], active: string | null) {
     setStatus(Object.fromEntries(list.map(a => [a.token, "checking" as Status])));
-    if (active && !list.some(a => a.token === active)) {
-      service.account(active).then(info => {
-        list = upsertSaved(list, { token: active, login: info.login, server: info.server, currency: info.currency });
-        persist(list);
-        setStatus(s => ({ ...s, [active]: "verified" }));
-        activate(active, info);
-      }).catch(error => connectionFailed(active, error));
-    }
     list.forEach(a => {
       service.account(a.token)
         .then(info => {
-        if (!matchesMT5Identity(info, a.login, a.server)) throw new Error("Gateway returned a different login or broker server. The saved account was not changed.");
+          if (!matchesMT5Identity(info, a.login, a.server)) throw new Error("Gateway returned a different login or broker server. The saved account was not changed.");
           setStatus(s => ({ ...s, [a.token]: "verified" }));
           setDetails(d => ({ ...d, [a.token]: info }));
           if (a.token === active) activate(a.token, info);
         })
-        .catch(error => {
-          connectionFailed(a.token, error);
-        });
+        .catch(error => connectionFailed(a.token, error));
     });
+  }
+
+  // Load this customer's linked accounts from the server, so every device shows the same list.
+  async function loadLinked(nextSession: string, previous: SavedMT5Account[]) {
+    const linked = await service.accounts(nextSession);
+    const list = savedFromLinked(nextSession, linked, previous);
+    const previousActive = parseMT5Handle(localStorage.getItem(ACTIVE_KEY) || "")?.accountId;
+    const active = list.find(a => parseMT5Handle(a.token)?.accountId === previousActive)?.token ?? null;
+    persist(list);
+    if (active) localStorage.setItem(ACTIVE_KEY, active); else clearActive();
+    setSession(nextSession);
+    setNeedsEmail(false);
+    verifyAll(list, active);
+    return list;
+  }
+
+  // On open: start the MT5 session silently from the existing licence login. Old-system tokens are not used.
+  useEffect(() => {
+    const previous = parseSaved(localStorage.getItem(SAVED_KEY)).filter(a => parseMT5Handle(a.token));
+    if (!parseMT5Handle(localStorage.getItem(ACTIVE_KEY) || "")) clearActive();
+    setSaved(previous);
+    (async () => {
+      const result = await resolveMT5Session(service, previous, licences(), deviceId());
+      if (result.session) await loadLinked(result.session, previous);
+      else { persist(previous); setNeedsEmail(result.needsEmail); if (result.error) setMessage(result.error); }
+    })().catch(error => setMessage(error instanceof Error ? error.message : "MT5 accounts could not be loaded."))
+      .finally(() => setSavedLoaded(true));
   }, [service]);
+
+  async function sendCode() {
+    if (loading) return;
+    setLoading(true); setMessage(""); setNotice("");
+    try {
+      const key = licences()[0];
+      if (!key) throw new Error("Activate your EA licence first.");
+      await service.requestCode(key, email.trim());
+      setCodeSent(true);
+      setNotice(`A 6-digit code was sent to ${email.trim()}.`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Code could not be sent."); }
+    finally { setLoading(false); }
+  }
+
+  async function confirmCode(event: FormEvent) {
+    event.preventDefault();
+    if (loading) return;
+    setLoading(true); setMessage(""); setNotice("");
+    try {
+      const key = licences()[0];
+      if (!key) throw new Error("Activate your EA licence first.");
+      const next = await service.verifyCode(key, email.trim(), code.trim(), deviceId());
+      setCode(""); setCodeSent(false);
+      const list = await loadLinked(next, saved);
+      setNotice("Email confirmed.");
+      if (list.length) setView("accounts");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Code could not be confirmed."); }
+    finally { setLoading(false); }
+  }
 
   async function connect(event: FormEvent) {
     event.preventDefault();
@@ -227,13 +276,9 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
           usedReconnect = true;
         }
       } else {
-        const identity = readExistingMT5Identity(localStorage.getItem("userProfile"));
-        if (!identity) {
-          setMessage("Open MT5 from your signed-in Trade Nest EA app. Your existing email and mentor ID are required.");
-          return;
-        }
+        if (!session) { setNeedsEmail(true); throw new Error("Confirm your email once before adding an MT5 account."); }
         // Linking is reserved for an intentional new-account login.
-        const result = await service.connect({ server, accountNumber, password }, identity);
+        const result = await service.connect({ server, accountNumber, password }, session);
         sessionToken = result.token;
       }
       const info = await service.account(sessionToken);
@@ -365,7 +410,15 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
           <img src={mt5Logo.url} alt="MT5" className="mx-auto mb-5 size-22 rounded-lg object-contain" />
           <h2 className="mt5-neon-title text-base font-black uppercase">{reconnectToken ? "Reconnect MT5 Account" : "MT5 Login Details"}</h2>
         </div>
-        <form onSubmit={connect} className="space-y-4">
+        {!session && needsEmail ? <form onSubmit={confirmCode} className="space-y-4" aria-label="Confirm your email">
+          <p className="text-sm text-muted-foreground">Confirm your email once. Your MT5 accounts stay linked to you across all your EA licences.</p>
+          <div className="space-y-2"><label htmlFor="mt5-email" className="text-sm font-medium">Email</label><Input id="mt5-email" type="email" value={email} onChange={e => setEmail(e.target.value)} required maxLength={254} autoComplete="email" className="mt5-neon-field h-14 bg-card" /></div>
+          <Button type="button" size="lg" variant="ghost" className="mt5-neon-field h-12 w-full bg-card uppercase text-foreground" disabled={loading || !email.trim()} onClick={() => void sendCode()}>{codeSent ? "Send new code" : "Send code"}</Button>
+          {codeSent && <div className="space-y-2"><label htmlFor="mt5-code" className="text-sm font-medium">6-digit code</label><Input id="mt5-code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" className="mt5-neon-field h-14 bg-card" /></div>}
+          {message && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm leading-relaxed text-foreground">{message}</div>}
+          {notice && <div role="status" className="rounded-md border border-primary/40 bg-primary/10 p-4 text-sm text-foreground">{notice}</div>}
+          {codeSent && <Button type="submit" size="lg" className="mt5-neon-field h-14 w-full bg-card uppercase text-foreground" disabled={loading || code.length !== 6}><ShieldCheck />{loading ? "Confirming…" : "Confirm email"}</Button>}
+        </form> :         <form onSubmit={connect} className="space-y-4">
           <div className="space-y-2"><label htmlFor="mt5-server" className="text-sm font-medium">Broker server</label>
             <div className="relative">
               <Input id="mt5-server" readOnly value={server} placeholder="Choose your server" onClick={() => { if (!reconnectToken) { setPickerOpen(o => !o); setPickerBroker(""); } }} className={`mt5-neon-field h-14 bg-card caret-transparent ${reconnectToken ? "" : "cursor-pointer"}`} />
@@ -383,7 +436,7 @@ export function MT5Connection({ android = false }: { android?: boolean }) {
           {message && <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm leading-relaxed text-foreground">{message}</div>}
           {notice && <div role="status" className="rounded-md border border-primary/40 bg-primary/10 p-4 text-sm text-foreground">{notice}</div>}
           <Button type="submit" size="lg" className="mt5-neon-field h-14 w-full bg-card uppercase text-foreground" disabled={loading}>{reconnectToken ? <RefreshCw /> : <LockKeyhole />}{loading ? reconnectToken ? "Reconnecting…" : "Verifying Login…" : reconnectToken ? "Reconnect Existing Account" : "Link MT5 Account Details"}</Button>
-        </form>
+        </form>}
 
       </div>
     </main>
