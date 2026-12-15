@@ -7,6 +7,11 @@ test('trade comments contain the bot name followed by -auto', () => {
   expect(engine.tradeComment('mobi ea')).toBe('mobi ea-auto');
   expect(engine.tradeComment('MASTER')).toBe('MASTER-auto');
   expect(engine.tradeComment(undefined)).toBe('BOT-auto');
+  expect(engine.tradeComment('TradeNest-Host Scalper 1.0')).toBe('TradeNest-HostScalper10-auto');
+  expect(engine.tradeComment('TradeNest-Host Scalper 1.0')).toHaveLength(28);
+  const longName = engine.tradeComment('A very long robot name that the broker cannot accept');
+  expect(longName).toHaveLength(28);
+  expect(longName.endsWith('-auto')).toBe(true);
 });
 function market() {
   const now = Date.now();

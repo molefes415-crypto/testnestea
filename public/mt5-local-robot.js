@@ -37,7 +37,13 @@
     return typeof (result.order ?? result.ticket) === 'number' && (result.order ?? result.ticket) > 0;
   }
   function tradeComment(botName) {
-    return `${String(botName || 'BOT').trim() || 'BOT'}-auto`;
+    const name = String(botName || 'BOT').trim() || 'BOT';
+    const full = `${name}-auto`;
+    if (full.length <= 28) return full;
+    // This broker rejects longer order comments before reaching the broker.
+    // Keep the whole recognisable name where possible and always retain -auto.
+    const compact = name.replace(/[\s.]+/g, '');
+    return `${compact.slice(0, 23)}-auto`;
   }
   // Stops flip-flopping: a direction must repeat before entering, and an open
   // position is only closed on a sustained reversal, after a minimum hold, and never while in profit.
