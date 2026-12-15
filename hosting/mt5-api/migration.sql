@@ -1,16 +1,8 @@
 -- Run once on the portal MySQL database. Additive only: no rows deleted, no tokens changed.
--- 0) Check first: SHOW CREATE TABLE mt5_clients; SHOW CREATE TABLE mt5_sessions;
---    If mt5_clients already exists, send its structure before running anything below.
---    If mt5_sessions already has device_id, skip that column below.
 -- 1) Check first: must return no rows before step 6.
 --    SELECT broker_login, broker_server, COUNT(*) FROM mt5_accounts GROUP BY 1,2 HAVING COUNT(*) > 1;
 
-CREATE TABLE IF NOT EXISTS mt5_clients (
-  client_uuid CHAR(36) NOT NULL PRIMARY KEY,
-  email VARCHAR(254) NULL UNIQUE,
-  email_verified_at DATETIME NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB;
+-- mt5_clients already exists (client_uuid UNIQUE, email UNIQUE): not created or altered here.
 
 CREATE TABLE IF NOT EXISTS mt5_licence_links (
   licence_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
@@ -46,8 +38,9 @@ CREATE TABLE IF NOT EXISTS mt5_login_audit (
   KEY idx_audit_client (client_uuid, device_id)
 ) ENGINE=InnoDB;
 
--- 5) Keep every existing client_uuid as a customer (email unknown until reconciled).
-INSERT IGNORE INTO mt5_clients (client_uuid) SELECT DISTINCT client_uuid FROM mt5_accounts;
+-- 5) Check (read-only): accounts whose client_uuid has no mt5_clients row cannot use connect.php
+--    until reconciled. Must return 0 rows; no automatic insert is done.
+--    SELECT DISTINCT a.client_uuid FROM mt5_accounts a LEFT JOIN mt5_clients c ON c.client_uuid=a.client_uuid WHERE c.client_uuid IS NULL;
 
 -- 6) Prevent the same MT5 account being linked twice.
 ALTER TABLE mt5_accounts ADD UNIQUE KEY uq_mt5_login_server (broker_login, broker_server);

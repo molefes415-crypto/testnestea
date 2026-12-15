@@ -101,7 +101,7 @@ try {
         $stmt->close();
         $uuid = $client ? (string)$client['client_uuid'] : uuid4();
         if (!$client) {
-            $stmt = $db->prepare("INSERT INTO mt5_clients (client_uuid,email,email_verified_at) VALUES (?,?,NOW())");
+            $stmt = $db->prepare("INSERT INTO mt5_clients (client_uuid,email) VALUES (?,?)");
             $stmt->bind_param('ss', $uuid, $email);
             $stmt->execute();
             $stmt->close();
