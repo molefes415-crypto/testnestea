@@ -2,6 +2,9 @@
 // New accounts only, at most three per customer across all mentors and licences.
 require_once __DIR__ . '/common.php';
 mt5_method('POST');
+// Terminal login can take minutes; finish and save even if the caller disconnects.
+ignore_user_abort(true);
+@set_time_limit(240);
 const MT5_MAX_ACCOUNTS = 3;
 
 try {
@@ -71,7 +74,7 @@ try {
         mt5_json(409, ['success'=>false,'code'=>'ACCOUNT_LIMIT','message'=>'You can link up to three MT5 accounts.']);
     }
 
-    $r = mt5_bridge('POST', 'connect', ['login'=>(int)$login,'password'=>$password,'server'=>$server,'label'=>$label ?: null]);
+    $r = mt5_bridge('POST', 'connect', ['login'=>(int)$login,'password'=>$password,'server'=>$server,'label'=>$label ?: null], null, 190);
     if ($r['status'] === 409) {
         $db->rollback();
         mt5_json(409, ['success'=>false,'code'=>'ACCOUNT_ALREADY_REGISTERED','recovery'=>'contact_support',

@@ -56,7 +56,7 @@ function mt5_db(): mysqli {
     return $db;
 }
 
-function mt5_http(string $method, string $url, array $headers = [], ?array $body = null): array {
+function mt5_http(string $method, string $url, array $headers = [], ?array $body = null, int $timeout = 45): array {
     $ch = curl_init($url);
     $headers[] = 'Accept: application/json';
     if ($body !== null) $headers[] = 'Content-Type: application/json';
@@ -65,7 +65,7 @@ function mt5_http(string $method, string $url, array $headers = [], ?array $body
         CURLOPT_CUSTOMREQUEST => strtoupper($method),
         CURLOPT_HTTPHEADER => $headers,
         CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_TIMEOUT => 45,
+        CURLOPT_TIMEOUT => $timeout,
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,
     ]);
@@ -84,12 +84,12 @@ function mt5_http(string $method, string $url, array $headers = [], ?array $body
     return ['status' => $status, 'data' => $data];
 }
 
-function mt5_bridge(string $method, string $path, ?array $body = null, ?string $token = null): array {
+function mt5_bridge(string $method, string $path, ?array $body = null, ?string $token = null, int $timeout = 45): array {
     $cfg = mt5_cfg();
     $url = rtrim($cfg['bridge_url'], '/') . '/' . ltrim($path, '/');
     $headers = ['X-Bridge-Key: ' . $cfg['bridge_key']];
     if ($token !== null && $token !== '') $headers[] = 'Authorization: Bearer ' . $token;
-    return mt5_http($method, $url, $headers, $body);
+    return mt5_http($method, $url, $headers, $body, $timeout);
 }
 
 // Compatibility alias for older endpoint files. New code should use mt5_bridge().

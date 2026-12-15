@@ -2,6 +2,9 @@
 // Reconnect one selected, owned account with its stored token. Never creates or rotates tokens.
 require_once __DIR__ . '/common.php';
 mt5_method('POST');
+// Terminal login can take minutes; finish and save even if the caller disconnects.
+ignore_user_abort(true);
+@set_time_limit(300);
 try {
     $uuid = mt5_client_uuid();
     $in = mt5_body();
@@ -12,7 +15,7 @@ try {
 
     $account = mt5_account_for($uuid, $accountId);
     $r = mt5_bridge('POST', 'reconnect', ['accountId'=>(string)$account['gateway_account_id'],
-        'password'=>$password, 'token'=>(string)$account['gateway_token']]);
+        'password'=>$password, 'token'=>(string)$account['gateway_token']], null, 250);
     if ($r['status'] < 200 || $r['status'] >= 300) {
         $code = in_array($r['status'], [401, 403], true) ? 502 : ($r['status'] >= 400 && $r['status'] < 600 ? $r['status'] : 502);
         mt5_json($code, ['success'=>false,'code'=>'BRIDGE_REJECTED','bridgeStatus'=>$r['status'],'message'=>(string)($r['data']['message'] ?? 'MT5 account could not be reconnected.')]);
