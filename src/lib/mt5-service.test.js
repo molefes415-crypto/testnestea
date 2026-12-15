@@ -97,6 +97,8 @@ test('gateway errors keep their detail, are classified, and redact the password 
   const failure = await reflected.connect({ server: 'Demo', accountNumber: '1', password: 'pw-secret' }, SESSION_A).catch(e => e);
   expect(failure.message).not.toContain('pw-secret');
   expect(failure.message).not.toContain(SESSION_A);
+  const internal = createMT5Service(async () => json({ success: false, data: { detail: { message: 'MT5 order_send returned no result.', mt5_error: { code: -2, message: 'Terminal: Invalid argument' } } } }, 500));
+  await expect(internal.close(A, { ticket: 7 })).rejects.toThrow('MT5 order_send returned no result. (Terminal: Invalid argument)');
 });
 
 test('silent session asks for one-time email confirmation when the licence is not linked yet', async () => {

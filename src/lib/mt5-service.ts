@@ -78,7 +78,15 @@ export function createMT5Service(request: typeof fetch = fetch, options: { retry
     try { data = raw ? JSON.parse(raw) : null; } catch { /* Error pages are not exposed as account data. */ }
     if (!response.ok) {
       const inner = data?.data && typeof data.data === "object" ? data.data : data;
-      const detail = typeof inner?.detail === "string" ? inner.detail : typeof inner?.detail?.comment === "string" ? inner.detail.comment : typeof data?.message === "string" ? data.message : `Gateway request failed (${response.status}).`;
+      const reason = inner?.detail;
+      let detail = typeof data?.message === "string" ? data.message : `Gateway request failed (${response.status}).`;
+      if (typeof reason === "string") detail = reason;
+      else if (typeof reason?.comment === "string") detail = reason.comment;
+      else if (typeof reason?.message === "string") {
+        detail = reason.message;
+        const terminal = reason?.mt5_error?.message;
+        if (typeof terminal === "string" && terminal && terminal !== "Success" && !detail.includes(terminal)) detail += ` (${terminal})`;
+      }
       const secrets = [init.session, init.secret].filter((v): v is string => Boolean(v));
       const safe = secrets.reduce((text, secret) => text.split(secret).join("[redacted]"), detail);
       const code = typeof data?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(data.code) ? data.code : null;

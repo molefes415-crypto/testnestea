@@ -34,7 +34,15 @@
     const data = await response.json().catch(() => null);
     if (response.ok) return reply(response.status, data && 'data' in data ? data.data : data);
     const inner = data?.data && typeof data.data === 'object' ? data.data : data;
-    const detail = typeof inner?.detail === 'string' || typeof inner?.detail?.comment === 'string' ? inner.detail : (data?.message || `MT5 request failed (${response.status}).`);
+    const reason = inner?.detail;
+    let detail = data?.message || `MT5 request failed (${response.status}).`;
+    if (typeof reason === 'string') detail = reason;
+    else if (typeof reason?.comment === 'string') detail = reason.comment;
+    else if (typeof reason?.message === 'string') {
+      detail = reason.message;
+      const terminal = reason?.mt5_error?.message;
+      if (typeof terminal === 'string' && terminal && terminal !== 'Success' && !detail.includes(terminal)) detail += ` (${terminal})`;
+    }
     return reply(response.status, { detail, code: data?.code ?? null });
   }
   const api = { BASE, parseHandle, route, fetch: mt5Fetch, makeHandle: (session, accountId) => `v2~${session}~${accountId}` };

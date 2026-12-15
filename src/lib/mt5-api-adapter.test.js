@@ -25,6 +25,8 @@ test('adapter returns the gateway payload and old-style error detail', async () 
   const bad = await api.fetch(H, 'positions', {}, async () => json({ success: false, data: { detail: 'MT5 worker is offline.' } }, 409));
   expect(bad.status).toBe(409);
   expect((await bad.json()).detail).toBe('MT5 worker is offline.');
+  const internal = await api.fetch(H, 'order', { method: 'POST', body: '{}' }, async () => json({ success: false, data: { detail: { message: 'MT5 order_send returned no result.', mt5_error: { code: -2, message: 'Terminal: Invalid argument' } } } }, 500));
+  expect((await internal.json()).detail).toBe('MT5 order_send returned no result. (Terminal: Invalid argument)');
   const legacy = await api.fetch('old-token', 'positions', {}, async () => { throw new Error('must not call'); });
   expect(legacy.status).toBe(401);
 });
