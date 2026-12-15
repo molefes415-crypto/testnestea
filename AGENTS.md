@@ -38,4 +38,3 @@
 - Android navigation owns swipes; disable the legacy appearance gesture to avoid duplicate drawers.
 
 - Share signal receipts to block backlog/replays.
-- App MT5 calls use only the new PHP API (hosting/mt5-api): saved handles are `v2~<session>~<accountId>`, the TS service and public/mt5-api.js must stay in sync, sessions come silently from saved licences, and old-gateway tokens are dropped, never called.

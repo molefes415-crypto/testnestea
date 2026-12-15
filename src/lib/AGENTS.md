@@ -1,0 +1,1 @@
+- MT5 calls use only the new PHP API: handles are `v2~<session>~<accountId>`; keep mt5-service.ts and public/mt5-api.js in sync; sessions come silently from saved licences; old tokens are dropped.
