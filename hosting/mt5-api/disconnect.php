@@ -7,7 +7,9 @@ try {
     $accountId = trim((string)(mt5_body()['accountId'] ?? ''));
     if ($accountId === '') mt5_json(400,['success'=>false,'message'=>'accountId is required.']);
     $db = mt5_db();
-    $stmt = $db->prepare("DELETE FROM mt5_accounts WHERE client_uuid=? AND gateway_account_id=?");
+    // Mark unlinked; the row keeps the only saved token so the account can be restored later.
+    $stmt = $db->prepare("UPDATE mt5_accounts SET connection_status='unlinked',updated_at=NOW()
+        WHERE client_uuid=? AND gateway_account_id=? AND connection_status<>'unlinked'");
     $stmt->bind_param('ss', $uuid, $accountId);
     $stmt->execute();
     $removed = $stmt->affected_rows;

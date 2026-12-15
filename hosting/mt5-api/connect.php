@@ -28,11 +28,29 @@ try {
     $stmt->close();
     if (!$locked) { $db->rollback(); mt5_json(403, ['success'=>false,'message'=>'Customer record not found.']); }
 
-    $stmt = $db->prepare("SELECT client_uuid, gateway_account_id FROM mt5_accounts WHERE broker_login=? AND broker_server=? LIMIT 1");
+    $stmt = $db->prepare("SELECT client_uuid, gateway_account_id, connection_status FROM mt5_accounts WHERE broker_login=? AND broker_server=? LIMIT 1");
     $stmt->bind_param('is', $login, $server);
     $stmt->execute();
     $dup = $stmt->get_result()->fetch_assoc();
     $stmt->close();
+    $countSql = "SELECT COUNT(*) AS n FROM mt5_accounts WHERE client_uuid=? AND connection_status<>'unlinked'";
+    if ($dup && (string)$dup['client_uuid'] === $uuid && $dup['connection_status'] === 'unlinked') {
+        // Restore a previously unlinked account with its saved token; never replaced.
+        $stmt = $db->prepare($countSql);
+        $stmt->bind_param('s', $uuid);
+        $stmt->execute();
+        $n = (int)$stmt->get_result()->fetch_assoc()['n'];
+        $stmt->close();
+        if ($n >= MT5_MAX_ACCOUNTS) { $db->rollback(); mt5_json(409, ['success'=>false,'code'=>'ACCOUNT_LIMIT','message'=>'You can link up to three MT5 accounts.']); }
+        $gid = (string)$dup['gateway_account_id'];
+        $stmt = $db->prepare("UPDATE mt5_accounts SET connection_status='disconnected',updated_at=NOW() WHERE client_uuid=? AND gateway_account_id=?");
+        $stmt->bind_param('ss', $uuid, $gid);
+        $stmt->execute();
+        $stmt->close();
+        $db->commit();
+        mt5_json(409, ['success'=>false,'code'=>'ACCOUNT_ALREADY_REGISTERED','recovery'=>'reconnect','accountId'=>$gid,
+            'message'=>'This account was restored. Reconnect it with your MT5 password.']);
+    }
     if ($dup) {
         $db->rollback();
         $mine = (string)$dup['client_uuid'] === $uuid;
@@ -43,7 +61,7 @@ try {
                               : 'This MT5 account is linked to another customer.']);
     }
 
-    $stmt = $db->prepare("SELECT COUNT(*) AS n FROM mt5_accounts WHERE client_uuid=?");
+    $stmt = $db->prepare($countSql);
     $stmt->bind_param('s', $uuid);
     $stmt->execute();
     $count = (int)$stmt->get_result()->fetch_assoc()['n'];
@@ -74,9 +92,22 @@ try {
         (client_uuid,gateway_account_id,gateway_token_enc,broker_login,broker_server,account_label,connection_status)
         VALUES (?,?,?,?,?,?,?)");
     $stmt->bind_param('sssisss', $uuid, $gatewayId, $encrypted, $login, $server, $labelValue, $status);
-    $stmt->execute();
-    $stmt->close();
-    $db->commit();
+    try {
+        $stmt->execute();
+        $stmt->close();
+        $db->commit();
+    } catch (Throwable $saveError) {
+        try { $db->rollback(); } catch (Throwable $ignore) {}
+        // Keep the new Gateway token so support can link it; it is never discarded.
+        $rec = $db->prepare("INSERT INTO mt5_connect_recovery
+            (client_uuid,gateway_account_id,gateway_token_enc,broker_login,broker_server) VALUES (?,?,?,?,?)");
+        $rec->bind_param('sssis', $uuid, $gatewayId, $encrypted, $login, $server);
+        $rec->execute();
+        $rec->close();
+        error_log('MT5 connect save failed, kept in mt5_connect_recovery: ' . $saveError->getMessage());
+        mt5_json(500, ['success'=>false,'code'=>'SAVED_FOR_SUPPORT',
+            'message'=>'The account was created but could not be linked. Support can finish it; do not connect again.']);
+    }
 
     mt5_json(201, ['success'=>true,'account'=>['accountId'=>$gatewayId,'login'=>(int)$login,'server'=>$server,
         'label'=>$labelValue,'connection_status'=>$status]]);

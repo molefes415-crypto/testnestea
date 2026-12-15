@@ -5,7 +5,7 @@ mt5_method('GET');
 try {
     $uuid = mt5_client_uuid();
     $stmt = mt5_db()->prepare("SELECT gateway_account_id AS accountId, broker_login AS login, broker_server AS server,
-        account_label AS label, connection_status FROM mt5_accounts WHERE client_uuid=? ORDER BY created_at");
+        account_label AS label, connection_status FROM mt5_accounts WHERE client_uuid=? AND connection_status<>'unlinked' ORDER BY created_at");
     $stmt->bind_param('s', $uuid);
     $stmt->execute();
     $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);

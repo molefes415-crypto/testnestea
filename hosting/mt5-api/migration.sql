@@ -33,6 +33,17 @@ CREATE TABLE IF NOT EXISTS mt5_login_audit (
   KEY idx_audit_client (client_uuid, device_id)
 ) ENGINE=InnoDB;
 
+-- Holds a new Gateway token if saving the account row fails, so it is never lost.
+CREATE TABLE IF NOT EXISTS mt5_connect_recovery (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  client_uuid CHAR(36) NOT NULL,
+  gateway_account_id VARCHAR(128) NOT NULL,
+  gateway_token_enc TEXT NOT NULL,
+  broker_login BIGINT NOT NULL,
+  broker_server VARCHAR(128) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
 -- mt5_sessions.licence_id (only if missing)
 SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
   AND TABLE_NAME='mt5_sessions' AND COLUMN_NAME='licence_id')=0,

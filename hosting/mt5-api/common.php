@@ -222,7 +222,7 @@ function mt5_account_for(string $uuid, ?string $accountId = null): array {
     $db = mt5_db();
     $stmt = $db->prepare("SELECT gateway_account_id,gateway_token_enc,broker_login,broker_server,
         account_label,connection_status,auto_trading,mentor_signals_enabled,scanner_enabled
-        FROM mt5_accounts WHERE client_uuid=? AND gateway_account_id=? LIMIT 1");
+        FROM mt5_accounts WHERE client_uuid=? AND gateway_account_id=? AND connection_status<>'unlinked' LIMIT 1");
     $stmt->bind_param('ss', $uuid, $accountId);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
