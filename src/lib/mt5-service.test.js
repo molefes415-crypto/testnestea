@@ -114,3 +114,10 @@ test('saved account lookup requires both login and broker server', () => {
   expect(findSavedMT5Account(accounts, 123456, ' broker-live-1 ')?.token).toBe('one');
   expect(findSavedMT5Account(accounts, 123456, 'Broker-Live-3')).toBeUndefined();
 });
+
+test('a dropped connect or reconnect warns against a second attempt, and a 503 login failure shows its real reason', async () => {
+  const dropped = createMT5Service(async () => { throw new TypeError('Failed to fetch'); });
+  await expect(dropped.reconnect(A, 'pw-secret')).rejects.toThrow('Do not try again yet');
+  const refused = createMT5Service(async () => json({ success: false, code: 'BRIDGE_REJECTED', upstreamStatus: 502, message: 'Invalid account or password.' }, 503));
+  await expect(refused.reconnect(A, 'pw-secret')).rejects.toThrow('Invalid account or password.');
+});

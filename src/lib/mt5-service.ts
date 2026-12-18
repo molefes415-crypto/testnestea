@@ -70,6 +70,8 @@ export function createMT5Service(request: typeof fetch = fetch, options: { retry
         if (slow) throw new Error("The broker login did not finish in time. Do not add the account again; open Accounts and refresh to see whether it was saved.");
         throw new Error("MT5 gateway connection timed out. Try again and check the trading server.");
       }
+      // A dropped connect/reconnect may still finish on the server, so never invite a second attempt.
+      if (slow) throw new Error("The connection dropped before the broker login finished. Do not try again yet; open Accounts and refresh in a minute to see whether it was saved.");
       if (typeof window === "undefined") throw new Error("The robot server could not reach the MT5 gateway. Your app connection may still work; server trading was not confirmed. Try again shortly.");
       throw new Error("Cannot reach the MT5 gateway. Check your internet connection and try again.");
     }

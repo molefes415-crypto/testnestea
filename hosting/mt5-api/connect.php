@@ -83,7 +83,7 @@ try {
     if ($r['status'] < 200 || $r['status'] >= 300 || empty($r['data']['accountId']) || empty($r['data']['token'])) {
         $db->rollback();
         error_log('MT5 Bridge connect failed: HTTP ' . $r['status']);
-        mt5_json(502, ['success'=>false,'message'=>(string)($r['data']['message'] ?? 'Bridge could not connect this MT5 account.')]);
+        mt5_json(502, ['success'=>false,'message'=>mt5_reason($r, 'Bridge could not connect this MT5 account.')]);
     }
 
     $gatewayId = (string)$r['data']['accountId'];

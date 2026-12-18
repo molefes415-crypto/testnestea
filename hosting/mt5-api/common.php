@@ -21,6 +21,12 @@ const MT5_ALLOWED_ORIGINS = ['https://tradnestea.app','https://www.tradnestea.ap
 })();
 
 function mt5_json(int $status, array $payload): void {
+    // Cloudflare replaces an origin 502/504 with its own page, dropping this JSON and the CORS
+    // headers, so the app can only report a network failure. Send 503 and keep the real reason.
+    if ($status === 502 || $status === 504) {
+        $payload['upstreamStatus'] = $status;
+        $status = 503;
+    }
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store, private');
@@ -264,6 +270,14 @@ function mt5_method(string $expected): void {
         header('Allow: ' . strtoupper($expected));
         mt5_json(405, ['success' => false, 'message' => 'Method not allowed.']);
     }
+}
+
+// Bridge errors arrive as FastAPI {"detail": ...}; never echo more than a short plain reason.
+function mt5_reason(array $r, string $fallback): string {
+    $d = is_array($r['data'] ?? null) ? $r['data'] : [];
+    $detail = $d['detail'] ?? null;
+    $text = $d['message'] ?? (is_string($detail) ? $detail : (is_array($detail) ? ($detail['message'] ?? $detail['comment'] ?? null) : null));
+    return is_string($text) && trim($text) !== '' ? substr(trim($text), 0, 300) : $fallback;
 }
 
 function mt5_forward_result(array $r): void {

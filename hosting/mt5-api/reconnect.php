@@ -18,7 +18,7 @@ try {
         'password'=>$password, 'token'=>(string)$account['gateway_token']], null, 250);
     if ($r['status'] < 200 || $r['status'] >= 300) {
         $code = in_array($r['status'], [401, 403], true) ? 502 : ($r['status'] >= 400 && $r['status'] < 600 ? $r['status'] : 502);
-        mt5_json($code, ['success'=>false,'code'=>'BRIDGE_REJECTED','bridgeStatus'=>$r['status'],'message'=>(string)($r['data']['message'] ?? 'MT5 account could not be reconnected.')]);
+        mt5_json($code, ['success'=>false,'code'=>'BRIDGE_REJECTED','bridgeStatus'=>$r['status'],'message'=>mt5_reason($r, 'MT5 account could not be reconnected.')]);
     }
     $verified = mt5_verify_broker_identity((string)$account['gateway_token'],
         (int)$account['broker_login'], (string)$account['broker_server']);
