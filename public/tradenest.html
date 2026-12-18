@@ -5496,6 +5496,8 @@ const HomeView = ({
           log(`✅ ${side.toUpperCase()} ${sym} placed${r?.ticket?` #${r.ticket}`:''}`);
           return true;
         } catch (e) {
+          // No answer is not a rejection: the order may or may not have reached the broker.
+          if (e instanceof TypeError || e?.name === 'TimeoutError' || e?.name === 'AbortError') return fail('No answer from the trading server. Order not confirmed; check your open positions before trying again.');
           return fail(`Broker rejected: ${e.message}`);
         }
       };
