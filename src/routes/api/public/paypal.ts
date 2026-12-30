@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Accept',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept, X-Checkout-Key',
   'Content-Type': 'application/json',
 }
 
@@ -18,9 +18,13 @@ const json = (body: unknown, status = 200) =>
  * so it can't be verified server-side. We therefore create a real PayPal order
  * server-side, send the buyer to PayPal's approval page, then capture + verify.
  *
- * ?action=create   POST { email, user_ref } -> { order_id, approve_url }
- * ?action=capture  POST { order_id }        -> { status }
- * ?action=status   GET  order_id | email    -> { status }
+ * ?action=create   POST { email, user_ref }        -> { order_id, approve_url, checkout_key }
+ * ?action=capture  POST { order_id, checkout_key } -> { status }
+ * ?action=status   GET  order_id | email           -> { status }
+ *
+ * Capturing an order requires the checkout key issued when it was created (also
+ * carried on the PayPal return URL as ?ck=), so nobody can capture or mark paid
+ * an order they did not start. Status without the key only reads our record.
  * ?action=cancel   POST { order_id }        -> { status: 'cancelled' }
  */
 export const Route = createFileRoute('/api/public/paypal')({
@@ -41,7 +45,7 @@ export const Route = createFileRoute('/api/public/paypal')({
           const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
           let q = supabaseAdmin
             .from('payments')
-            .select('paypal_order_id,status,verified_at,amount,currency')
+            .select('paypal_order_id,status,verified_at,amount,currency,raw')
             .order('created_at', { ascending: false })
             .limit(1)
           q = orderId ? q.eq('paypal_order_id', orderId) : q.eq('email', email)
@@ -53,7 +57,10 @@ export const Route = createFileRoute('/api/public/paypal')({
 
           // Not paid in our records yet. If PayPal already approved/completed the
           // order, capture it now so a slow return still resolves correctly.
-          if (orderId) {
+          // Only the buyer who started this checkout may trigger the capture.
+          const checkoutKey = request.headers.get('x-checkout-key') || u.searchParams.get('checkout_key') || ''
+          const { checkoutKeyMatches } = await import('@/lib/paypal-checkout-key')
+          if (orderId && data && (await checkoutKeyMatches(checkoutKey, data.raw))) {
             const captured = await captureAndVerify(orderId)
             if (captured.status === 'paid') return json({ status: 'paid', paid: true, order_id: orderId })
             return json({ status: captured.status, paid: false, order_id: orderId })
@@ -76,9 +83,11 @@ export const Route = createFileRoute('/api/public/paypal')({
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'invalid email' }, 400)
 
             const { PRODUCT, paypalFetch } = await import('@/lib/paypal.server')
+            const { newCheckoutKey, hashCheckoutKey } = await import('@/lib/paypal-checkout-key')
+            const checkoutKey = newCheckoutKey()
             const origin = new URL(request.url).origin
-            const returnUrl = `${origin}/paypal-return.html`
-            const cancelUrl = `${origin}/paypal-return.html?cancel=1`
+            const returnUrl = `${origin}/paypal-return.html?ck=${checkoutKey}`
+            const cancelUrl = `${origin}/paypal-return.html?cancel=1&ck=${checkoutKey}`
 
             // No payment_source restriction: PayPal then shows both "Pay with PayPal"
             // and "Debit or Credit Card" (guest checkout) on the approval page.
@@ -126,16 +135,29 @@ export const Route = createFileRoute('/api/public/paypal')({
                 amount: Number(PRODUCT.amount),
                 currency: PRODUCT.currency,
                 status: 'pending',
+                raw: { checkout_key_hash: await hashCheckoutKey(checkoutKey) },
               },
               { onConflict: 'paypal_order_id' },
             )
 
-            return json({ order_id: orderId, approve_url: approve, status: 'pending' })
+            return json({ order_id: orderId, approve_url: approve, status: 'pending', checkout_key: checkoutKey })
           }
 
           if (action === 'capture') {
             const orderId = String(body.order_id || '').trim()
             if (!orderId) return json({ error: 'missing order_id' }, 400)
+            const { checkoutKeyMatches, PAYPAL_ORDER_ID_PATTERN } = await import('@/lib/paypal-checkout-key')
+            if (!PAYPAL_ORDER_ID_PATTERN.test(orderId)) return json({ error: 'invalid order_id' }, 400)
+            const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+            const { data: owned } = await supabaseAdmin
+              .from('payments')
+              .select('raw')
+              .eq('paypal_order_id', orderId)
+              .maybeSingle()
+            // Only the buyer who started this checkout may capture it.
+            if (!owned || !(await checkoutKeyMatches(body.checkout_key, owned.raw))) {
+              return json({ error: 'checkout_not_recognised', status: 'pending', paid: false }, 403)
+            }
             const result = await captureAndVerify(orderId)
             return json({ ...result, paid: result.status === 'paid', order_id: orderId })
           }
@@ -217,8 +239,10 @@ async function captureAndVerify(
   const payerEmail = cap.payerEmail || null
   const customId = res.data?.purchase_units?.[0]?.custom_id || payerEmail || 'unknown'
 
-  const { error } = await supabaseAdmin.from('payments').upsert(
-    {
+  // Update only the payment created for this order; never create one here.
+  const { data: saved, error } = await supabaseAdmin
+    .from('payments')
+    .update({
       user_ref: String(customId).slice(0, 120),
       email: String(payerEmail || customId).toLowerCase(),
       provider: 'paypal',
@@ -229,9 +253,9 @@ async function captureAndVerify(
       currency: cap.currency ?? PRODUCT.currency,
       status: 'paid',
       verified_at: new Date().toISOString(),
-    },
-    { onConflict: 'paypal_order_id' },
-  )
-  if (error) return { status: 'pending', reason: 'record_failed' }
+    })
+    .eq('paypal_order_id', orderId)
+    .select('paypal_order_id')
+  if (error || !saved?.length) return { status: 'pending', reason: 'record_failed' }
   return { status: 'paid' }
 }

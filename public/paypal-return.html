@@ -31,6 +31,7 @@
 (function () {
   var q = new URLSearchParams(location.search);
   var orderId = q.get('token') || q.get('order_id') || '';
+  var checkoutKey = q.get('ck') || '';
   var cancelled = q.get('cancel') === '1';
   var tick = document.getElementById('tick');
   var title = document.getElementById('title');
@@ -88,7 +89,7 @@
     fetch('/api/public/paypal?action=capture', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ order_id: orderId })
+      body: JSON.stringify({ order_id: orderId, checkout_key: checkoutKey })
     })
       .then(function (r) { return r.json(); })
       .then(function (d) {

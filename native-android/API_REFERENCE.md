@@ -73,13 +73,13 @@ Key response fields: `direction`, `confidence`, `entry`, `sl`, `tp`, `takeProfit
 ## 4. App cloud — PayPal payments ($35 one-time)
 
 ### POST `/api/public/paypal?action=create`
-**What it's for:** creates a real PayPal order and returns the approval URL to open. Body: `{ user_ref, email }` → `{ order_id, approval_url }`.
+**What it's for:** creates a real PayPal order and returns the approval URL to open. Body: `{ user_ref, email }` → `{ order_id, approve_url, checkout_key }`. Keep `checkout_key`: it proves this buyer started the checkout.
 
 ### POST `/api/public/paypal?action=capture`
-**What it's for:** captures + server-verifies the order (status, amount, currency), idempotently marks it **paid**. Body: `{ order_id }`.
+**What it's for:** captures + server-verifies the order (status, amount, currency), idempotently marks it **paid**. Body: `{ order_id, checkout_key }`; without the key issued at creation the request is refused (403).
 
 ### GET `/api/public/paypal?action=status&order_id=…` (or `email=`)
-**What it's for:** the app polls this after returning from PayPal. Only `status: "paid"` unlocks the Enter-License step.
+**What it's for:** the app polls this after returning from PayPal. Only `status: "paid"` unlocks the Enter-License step. It only reads the saved record unless the `X-Checkout-Key` header carries the key issued at creation.
 
 ### POST `/api/public/paypal?action=cancel`
 Marks a pending order `cancelled` (used by the cancel return URL).
